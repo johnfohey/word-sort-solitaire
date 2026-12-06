@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f6f0e2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Word Sort">
+<meta name="description" content="A calm word-sorting solitaire game. No ads, no lives, no purchases.">
+<title>Word Sort Solitaire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Level map -->
+<section id="map-screen" class="screen" aria-label="Level map">
+  <header class="map-head">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="10" y="14" width="30" height="40" rx="6" fill="#d9e6d6" transform="rotate(-10 25 34)"/>
+        <rect x="22" y="10" width="30" height="40" rx="6" fill="#fffdf8" stroke="#7fae8c" stroke-width="3"/>
+        <path d="M29 22h16M29 30h16M29 38h10" stroke="#7fae8c" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Word Sort Solitaire</h1>
+        <p id="map-progress" class="muted">0 of 100 levels clear</p>
+      </div>
+    </div>
+    <button id="btn-help-map" class="icon-btn" aria-label="How to play">?</button>
+  </header>
+  <div id="level-grid" class="level-grid" role="list"></div>
+  <footer class="map-foot">
+    <button id="btn-reset" class="text-btn">Reset progress</button>
+  </footer>
+</section>
+
+<!-- Game -->
+<section id="game-screen" class="screen hidden" aria-label="Game">
+  <header class="top-bar">
+    <button id="btn-map" class="icon-btn" aria-label="Level map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+    <div class="level-title"><span id="level-label">Level 1</span></div>
+    <div class="moves" aria-live="polite"><span id="moves-count">0</span><small>moves</small></div>
+    <button id="btn-help" class="icon-btn" aria-label="How to play">?</button>
+    <button id="btn-restart" class="icon-btn" aria-label="Restart level">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+
+  <div id="piles" class="piles"></div>
+  <div id="board" class="board"></div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="bottom-bar">
+    <button id="deck" class="deck" aria-label="Draw a card">
+      <span class="deck-back"></span>
+      <span class="deck-count" id="deck-count">0</span>
+    </button>
+    <div id="waste" class="waste"></div>
+    <button id="btn-hint" class="tool-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Hint</span><b id="hint-count">3</b>
+    </button>
+    <button id="btn-joker" class="tool-btn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Joker</span><b id="joker-count">1</b>
+    </button>
+  </footer>
+</section>
+
+<!-- Dialogs -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-card">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div id="modal-actions" class="modal-actions"></div>
+  </div>
+</div>
+
+<noscript><p class="noscript">This game needs JavaScript.</p></noscript>
+<script src="js/game.js"></script>
+</body>
+</html>
