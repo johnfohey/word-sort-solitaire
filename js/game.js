@@ -202,15 +202,15 @@
     return `"${title(word)}" is not in ${catName(pile.cat)}.`;
   }
 
-  // A card can move onto the top card of another column only when both are the same group.
+  // A card can move onto another column when that column is empty or its top card is the
+  // same group. A move onto a different group is a wrong pick (the card goes back, 1 move).
   function canMoveTo(src, col) {
     if (!src || (src.from === 'col' && src.col === col)) return false;
     const target = G.columns[col];
-    return !!target.length && catOf(target[target.length - 1]) === catOf(topOf(src));
+    return !target.length || catOf(target[target.length - 1]) === catOf(topOf(src));
   }
   function noMatchMessage(src, col) {
     const target = G.columns[col];
-    if (!target.length) return 'A card can only move onto a card of the same group.';
     return `"${title(topOf(src))}" and "${title(target[target.length - 1])}" are not the same group.`;
   }
   // Every column's top card is face up. A card stays face up once it has been seen.
@@ -299,7 +299,22 @@
   function moveTo(col) {
     if (G.over || !sel) return;
     if (sel.from === 'col' && sel.col === col) return;
-    if (!canMoveTo(sel, col)) { toast(noMatchMessage(sel, col)); render(); return; }  // no move spent, card stays selected
+    if (!canMoveTo(sel, col)) {
+      // wrong pick: the card goes back and costs one move
+      const was = sel;
+      const msg = noMatchMessage(sel, col);
+      sel = null;
+      if (G.moves <= 0) { render(); lose(`${msg} No moves are left.`); return; }
+      snapshot();
+      G.moves--;
+      buzz();
+      toast(msg);
+      render();
+      const back = was.from === 'waste' ? els.waste.querySelector('.card') : els.board.querySelector(`.stack[data-col="${was.col}"] .card.top`);
+      flash(back, 'bad');
+      afterSpend();
+      return;
+    }
     if (!spend('a move')) { sel = null; render(); return; }
     G.columns[col].push(takeTop(sel));
     sel = null;
@@ -541,15 +556,15 @@
         }
         st.appendChild(c);
       });
-      // a "Move here" box shows only under a column whose top card is the same group as the selected card
-      if (sel && canMoveTo(sel, ci)) {
+      // when a card is selected, every other column shows a "Move here" box (empty columns too)
+      if (sel && !(sel.from === 'col' && sel.col === ci)) {
         const slot = document.createElement('button');
         slot.className = 'move-slot';
-        const slotH = Math.min(cardH, 58);
+        const slotH = col.length ? Math.min(cardH, 58) : cardH;
         slot.style.height = slotH + 'px';
-        slot.style.top = Math.min(y + cardH + 6, H - slotH) + 'px';
+        slot.style.top = (col.length ? Math.min(y + cardH + 6, H - slotH) : 0) + 'px';
         slot.innerHTML = 'Move here<small>1 move</small>';
-        slot.setAttribute('aria-label', `Move card onto ${title(col[col.length - 1])}, costs 1 move`);
+        slot.setAttribute('aria-label', col.length ? `Move card onto ${title(col[col.length - 1])}, costs 1 move` : `Move card to empty column ${ci + 1}, costs 1 move`);
         st.appendChild(slot);
       }
       board.appendChild(st);
@@ -662,9 +677,7 @@
     if (t && t.type === 'col') {
       sel = d.src;
       if (canMoveTo(d.src, t.index)) { d.ghost.remove(); moveTo(t.index); return; }   // costs 1 move
-      // not the same group: the card goes back, no move spent, it stays selected
-      const msg = noMatchMessage(d.src, t.index);
-      sendBack(d, () => { render(); toast(msg); });
+      sendBack(d, () => moveTo(t.index));   // different group: wrong pick, the card goes back, 1 move
       return;
     }
     sendBack(d, () => { sel = null; render(); });   // dropped anywhere else: back, no cost
@@ -754,7 +767,7 @@
         <li>Each group has one <b>crown card</b>, marked with a small gold crown. A dark pile is a hidden group. <b>Only a crown card can start a group</b> there, and then the group's name shows. Any other card on a dark pile is a wrong pick.</li>
         <li>After a group has its crown card, the other cards of that group go on top of it.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
-        <li>A face-up card can move onto the top card of another column only when both are the <b>same group</b>. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. Cards that are not the same group do not move, and no move is spent.</li>
+        <li>A face-up card can move onto the top card of another column of the <b>same group</b>, or to an empty column. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. A move onto a card of a <b>different group</b> is a wrong pick: the card goes back, and it costs 1 move.</li>
         <li>Tapping the deck draws a card. That costs 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
         <li><b>Hint</b> (1 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>

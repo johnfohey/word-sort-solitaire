@@ -26,9 +26,10 @@ all files, so the game then works with no network. (Service workers need HTTPS o
   Only a crown card can start a group on an empty (dark) pile. Any other card there is a wrong pick.
 - After a group has its crown card, the other cards of that group stack on it.
 - A right pick is free. A wrong pick costs 1 move and the card goes back.
-- A face-up card (a column's top card or the drawn card) can move onto the top card of another column only
-  when both are the same group. Drag it, tap one card then the other, or tap "Move here". That costs 1 move.
-  Cards of different groups do not move, and no move is spent. A card stays face up once it has been seen.
+- A face-up card (a column's top card or the drawn card) can move onto the top card of another column of
+  the same group, or to an empty column. Drag it, tap one card then the other, or tap "Move here". That costs 1 move.
+  A move onto a card of a different group is a wrong pick: the card goes back, and it costs 1 move.
+  A card stays face up once it has been seen.
 - Drawing from the deck costs 1 move.
 - Clear the board before the moves run out. There is no timer.
 - 1 Hint, 1 Undo and 1 Joker per level, all free. They refill every level. Undo takes back the last placement, column move or draw, with its move.
