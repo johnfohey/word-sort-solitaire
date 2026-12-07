@@ -121,6 +121,7 @@
       jokers: JOKERS_PER_LEVEL,
       last: null,     // the board before the last placement, column move or draw (for Undo)
       hinted: [],     // groups that a hint named before any card went in
+      faceUp: lv.columns.map((c) => c[c.length - 1]),  // column cards a player has seen
       over: false,
     };
     const saved = save.play;
@@ -131,6 +132,7 @@
       try { Object.assign(G, JSON.parse(JSON.stringify(saved.state))); } catch (e) { /* ignore bad save */ }
       if (typeof G.undos !== 'number') G.undos = UNDOS_PER_LEVEL;
       if (!Array.isArray(G.hinted)) G.hinted = [];
+      if (!Array.isArray(G.faceUp)) G.faceUp = [];
     }
     sel = null;
     els.levelLabel.textContent = `Level ${id}`;
@@ -154,8 +156,8 @@
 
   function persist() {
     if (!G || G.over) return;
-    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted } = G;
-    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted } };
+    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp } = G;
+    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp } };
     writeSave();
   }
 
@@ -200,10 +202,26 @@
     return `"${title(word)}" is not in ${catName(pile.cat)}.`;
   }
 
+  // A card can move onto the top card of another column only when both are the same group.
+  function canMoveTo(src, col) {
+    if (!src || (src.from === 'col' && src.col === col)) return false;
+    const target = G.columns[col];
+    return !!target.length && catOf(target[target.length - 1]) === catOf(topOf(src));
+  }
+  function noMatchMessage(src, col) {
+    const target = G.columns[col];
+    if (!target.length) return 'A card can only move onto a card of the same group.';
+    return `"${title(topOf(src))}" and "${title(target[target.length - 1])}" are not the same group.`;
+  }
+  // Every column's top card is face up. A card stays face up once it has been seen.
+  function revealTops() {
+    G.columns.forEach((c) => { if (c.length && !G.faceUp.includes(c[c.length - 1])) G.faceUp.push(c[c.length - 1]); });
+  }
+
   // Undo keeps one copy of the board from before the last action.
   function snapshot() {
-    const { columns, stock, waste, piles, moves } = G;
-    G.last = JSON.parse(JSON.stringify({ columns, stock, waste, piles, moves }));
+    const { columns, stock, waste, piles, moves, faceUp } = G;
+    G.last = JSON.parse(JSON.stringify({ columns, stock, waste, piles, moves, faceUp }));
   }
 
   // ---------------- actions ----------------
@@ -281,6 +299,7 @@
   function moveTo(col) {
     if (G.over || !sel) return;
     if (sel.from === 'col' && sel.col === col) return;
+    if (!canMoveTo(sel, col)) { toast(noMatchMessage(sel, col)); render(); return; }  // no move spent, card stays selected
     if (!spend('a move')) { sel = null; render(); return; }
     G.columns[col].push(takeTop(sel));
     sel = null;
@@ -398,6 +417,7 @@
 
   // ---------------- rendering ----------------
   function render() {
+    revealTops();
     els.moves.textContent = G.moves;
     els.ribbon.classList.toggle('low', G.moves <= 3);
     const full = G.piles.filter((p) => p.cat !== null && p.cards.length === catSize(p.cat)).length;
@@ -464,17 +484,22 @@
   }
 
   // Columns always stand upright, side by side, with the cards overlapping downward.
+  // Face-down cards show a thin strip. A face-up card under another card shows a wider strip
+  // with its word, so a stack of matched cards stays readable.
   function renderBoard() {
     const board = els.board;
     const n = G.columns.length;
     const W = board.clientWidth, H = board.clientHeight;
     const gap = n >= 6 ? 5 : n === 5 ? 6 : 8;
-    const depth = Math.max(G.startDepth, ...G.columns.map((c) => c.length + (sel ? 1 : 0)));
+    const up = new Set(G.faceUp);
+    // units of overlap per column: 1 for a face-down card, 2 for a covered face-up card
+    const units = Math.max(G.startDepth - 1, ...G.columns.map((c) => c.slice(0, -1).reduce((u, w) => u + (up.has(w) ? 2 : 1), 0)));
     const cardW = Math.min(96, Math.floor((W - gap * (n - 1)) / n));
     let cardH = Math.round(cardW * 1.3);
-    const minStep = 12;
-    if (depth > 1 && (depth - 1) * minStep + cardH > H) cardH = Math.max(52, H - (depth - 1) * minStep);
-    const step = depth > 1 ? Math.max(minStep, Math.min(Math.round(cardH * 0.3), (H - cardH) / (depth - 1))) : 0;
+    const extra = sel ? 64 : 0;            // room for a "Move here" box under a top card
+    const minStep = 10;
+    if (units && units * minStep + cardH + extra > H) cardH = Math.max(52, H - units * minStep - extra);
+    const step = units ? Math.max(minStep, Math.min(Math.round(cardH * 0.3), (H - cardH - extra) / units)) : 0;
     const base = Math.min(20, Math.max(13, cardW * 0.24));
     board.style.setProperty('--card-w', cardW + 'px');
     board.style.setProperty('--card-h', cardH + 'px');
@@ -486,10 +511,11 @@
       st.className = 'stack';
       st.dataset.col = ci;
       if (!col.length) st.classList.add('empty');
+      let y = 0;
       col.forEach((word, k) => {
         const isTop = k === col.length - 1;
         const c = document.createElement(isTop ? 'button' : 'div');
-        c.style.top = k * step + 'px';
+        c.style.top = y + 'px';
         if (isTop) {
           c.className = 'card face top';
           c.dataset.drag = 'col:' + ci;
@@ -499,21 +525,31 @@
           markCrown(c, word);
           c.setAttribute('aria-label', `${title(word)}${isCrown(word) ? ', crown card' : ''}, column ${ci + 1}`);
           if (sel && sel.from === 'col' && sel.col === ci) c.classList.add('selected');
+        } else if (up.has(word)) {
+          c.className = 'card face covered';
+          const room = cardW - (isCrown(word) ? 26 : 12);
+          c.textContent = title(word);
+          c.style.fontSize = Math.max(10, Math.min(13, Math.floor(room / emWidth(word)))) + 'px';
+          c.title = title(word);
+          markCrown(c, word);
+          c.setAttribute('aria-label', `${title(word)}, under another card`);
+          y += step * 2;
         } else {
           c.className = 'card back';
           c.setAttribute('aria-hidden', 'true');
+          y += step;
         }
         st.appendChild(c);
       });
-      // when a card is selected, every other column offers a "move here" slot under its top card
-      if (sel && !(sel.from === 'col' && sel.col === ci)) {
+      // a "Move here" box shows only under a column whose top card is the same group as the selected card
+      if (sel && canMoveTo(sel, ci)) {
         const slot = document.createElement('button');
         slot.className = 'move-slot';
-        const slotH = col.length ? Math.min(cardH, 58) : cardH;
+        const slotH = Math.min(cardH, 58);
         slot.style.height = slotH + 'px';
-        slot.style.top = (col.length ? Math.min((col.length - 1) * step + cardH + 6, H - slotH) : 0) + 'px';
+        slot.style.top = Math.min(y + cardH + 6, H - slotH) + 'px';
         slot.innerHTML = 'Move here<small>1 move</small>';
-        slot.setAttribute('aria-label', `Move card to column ${ci + 1}, costs 1 move`);
+        slot.setAttribute('aria-label', `Move card onto ${title(col[col.length - 1])}, costs 1 move`);
         st.appendChild(slot);
       }
       board.appendChild(st);
@@ -525,14 +561,13 @@
     const st = e.target.closest('.stack');
     if (!st) { if (sel) select(sel); return; }
     const col = Number(st.dataset.col);
+    const own = sel && sel.from === 'col' && sel.col === col;
     if (e.target.closest('.move-slot')) { moveTo(col); return; }
+    // tap a card, then tap a card in another column: moves it there if both are the same group
+    if (sel && !own) { moveTo(col); return; }
     if (e.target.closest('.card.top')) { select({ from: 'col', col }); return; }
-    if (e.target.closest('.card.back')) {
-      if (sel && !(sel.from === 'col' && sel.col === col)) { moveTo(col); return; }
-      toast('Only the top card of a column can be played.');
-      return;
-    }
-    if (sel && !(sel.from === 'col' && sel.col === col)) moveTo(col);
+    if (e.target.closest('.card.back, .card.covered')) { toast('Only the top card of a column can be played.'); return; }
+    if (own) select(sel);
   }
 
   // ---------------- drag and drop (Pointer Events: touch, pen and mouse) ----------------
@@ -625,9 +660,11 @@
       return;
     }
     if (t && t.type === 'col') {
-      d.ghost.remove();
       sel = d.src;
-      moveTo(t.index);                // costs 1 move, shows the card below
+      if (canMoveTo(d.src, t.index)) { d.ghost.remove(); moveTo(t.index); return; }   // costs 1 move
+      // not the same group: the card goes back, no move spent, it stays selected
+      const msg = noMatchMessage(d.src, t.index);
+      sendBack(d, () => { render(); toast(msg); });
       return;
     }
     sendBack(d, () => { sel = null; render(); });   // dropped anywhere else: back, no cost
@@ -717,7 +754,7 @@
         <li>Each group has one <b>crown card</b>, marked with a small gold crown. A dark pile is a hidden group. <b>Only a crown card can start a group</b> there, and then the group's name shows. Any other card on a dark pile is a wrong pick.</li>
         <li>After a group has its crown card, the other cards of that group go on top of it.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
-        <li>Moving a card to another column costs 1 move. It shows the card below.</li>
+        <li>A face-up card can move onto the top card of another column only when both are the <b>same group</b>. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. Cards that are not the same group do not move, and no move is spent.</li>
         <li>Tapping the deck draws a card. That costs 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
         <li><b>Hint</b> (1 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>

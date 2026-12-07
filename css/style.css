@@ -186,6 +186,9 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   transition: transform .15s ease, box-shadow .15s ease;
 }
 .card::after { content: ""; position: absolute; inset: 4px; border-radius: 7px; border: 1px solid rgba(217, 194, 154, .7); pointer-events: none; }
+.card.covered { display: block; text-align: center; padding: 4px 5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.covered .card-crown { top: 6px; width: 12px; height: 10px; left: 5px; }
+.card.covered.crown-card { padding-left: 16px; }
 .card.back { border: 2.5px solid var(--white); background: var(--diamonds) 0 0 / 16px 16px, var(--back-dark); }
 .card.back::after { display: none; }
 .card.top { touch-action: none; cursor: grab; z-index: 2; }
