@@ -27,13 +27,13 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 - After a group has its crown card, the other cards of that group stack on it.
 - A right pick is free. A wrong pick costs 1 move and the card goes back.
 - A face-up card (a column's top card or the drawn card) can move onto the top card of another column of
-  the same group, or to an empty column. Drag it, tap one card then the other, or tap "Move here". These moves are
-  free and unlimited, and they never end the level.
+  the same group, or to an empty column. Drag it, tap one card then the other, or tap "Move here". Each of these moves
+  costs 1 move. There is no limit on how many, as long as moves are left.
   A move onto a card of a different group is a wrong pick: the card goes back, and it costs 1 move.
   A card stays face up once it has been seen.
 - Drawing from the deck costs 1 move. When the deck is empty, tapping it shuffles the drawn cards (the waste
   pile) back into the deck and draws one, for 1 move. Cards on piles and in columns stay where they are.
-- Every level has 40 moves. Clear the board before the moves run out. There is no timer.
+- Every level has 50 moves. Clear the board before the moves run out. There is no timer.
 - Winning a level shows fireworks and confetti (about 3 seconds), the stars (3 for no wrong picks, 2 for one,
   1 for more; Undo does not take back a wrong pick), "Perfect!" for no wrong picks, moves left, and progress.
 - 1 Hint, 1 Undo and 1 Joker per level, all free. They refill every level.
@@ -95,9 +95,9 @@ You can also edit `levels.json` by hand. Run the check after, and copy it to `le
 | 60–100 | 32 | 6 | 10 | close groups; wordplay clusters from level 75 |
 | 101–250 | 32 | 6 | 10 | close groups from all 33 families; no group repeats from the level before |
 
-- Move budget: 40 moves on every level (`MOVE_BUDGET` in `js/game.js`). The `moves` numbers in `levels.json`
+- Move budget: 50 moves on every level (`MOVE_BUDGET` in `js/game.js`). The `moves` numbers in `levels.json`
   (deck + spare, from `tools/budget.mjs`) are kept so the level data does not change, but the game does not use them.
-  `check-levels.mjs` checks that every level can be won within 40 moves.
+  `check-levels.mjs` checks that every level can be won within 50 moves.
 - Close groups: from level 20 on, all 4 groups come from one cluster in `tools/categories.mjs`
   (for example Fruits, Vegetables, Nuts, Grains). Every word still fits exactly one group: a word is
   never used if it is in another chosen group's `words` or `near` list.
