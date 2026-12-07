@@ -268,6 +268,7 @@
     sel = null;
     if (isNew) toast(`New group: ${catName(cat)}`);
     else if (pile.cards.length === catSize(cat)) toast(`${catName(cat)} is complete!`);
+    else hideToast();   // a right pick clears an earlier wrong-pick message
     render();
     flash(els.piles.children[p], 'flash-ok');
     if (cardsLeft() === 0) win(); else persist();
@@ -361,20 +362,45 @@
     if (!target) { toast('Draw a card first.'); return; }
     const word = topOf(target);
     const cat = catOf(word);
-    let p = pileOfCat(cat);
     G.hints--;
-    sel = target;
-    if (p === -1) {
-      p = G.piles.findIndex((x) => x.cat === null);
-      G.piles[p].cat = cat;  // name an empty pile with the new group
-      G.hinted.push(cat);
-      toast(`"${title(word)}" goes in a new group: ${catName(cat)}`);
-    } else {
+    if (isStarted(cat)) {
+      const p = pileOfCat(cat);
+      sel = target;
       toast(`"${title(word)}" goes in ${catName(cat)}`);
+      render();
+      flash(els.piles.children[p], 'hinted');
+      persist();
+      return;
+    }
+    // The group has not started: start it with its crown card, as the Joker does.
+    snapshot();
+    const crown = crownOf(cat);
+    const p = placeCrown(cat);
+    if (word === crown) {
+      sel = null;
+      toast(`"${title(crown)}" is the crown card. New group: ${catName(cat)}`);
+    } else {
+      sel = target;
+      toast(`Crown card "${title(crown)}" placed. "${title(word)}" goes in ${catName(cat)}`);
     }
     render();
     flash(els.piles.children[p], 'hinted');
-    persist();
+    if (cardsLeft() === 0) win(); else afterSpend();
+  }
+
+  // Takes a group's crown card out of its column, the drawn pile or the deck and starts the
+  // group with it, on the pile already named for the group or on an empty pile.
+  function placeCrown(cat) {
+    const crown = crownOf(cat);
+    for (const list of [...G.columns, G.waste, G.stock]) {
+      const i = list.indexOf(crown);
+      if (i !== -1) { list.splice(i, 1); break; }
+    }
+    let p = pileOfCat(cat);
+    if (p === -1) p = G.piles.findIndex((x) => x.cat === null);
+    G.piles[p].cat = cat;
+    G.piles[p].cards.push(crown);
+    return p;
   }
 
   function useUndo() {
@@ -406,15 +432,9 @@
     if (p === -1) p = G.piles.findIndex((x) => x.cat === null);
     G.jokers--;
     if (isStarted(cat)) { putCard(target, p); return; }
-    // take the crown card out of its column, the drawn pile or the deck
     snapshot();
     const crown = crownOf(cat);
-    for (const list of [...G.columns, G.waste, G.stock]) {
-      const i = list.indexOf(crown);
-      if (i !== -1) { list.splice(i, 1); break; }
-    }
-    G.piles[p].cat = cat;
-    G.piles[p].cards.push(crown);
+    p = placeCrown(cat);
     sel = null;
     toast(`Joker placed the crown card "${title(crown)}". New group: ${catName(cat)}`);
     render();
@@ -870,6 +890,10 @@
     setTimeout(() => el.classList.remove(cls), 1400);
   }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { /* no vibration */ } }
+  function hideToast() {
+    clearTimeout(toastTimer);
+    els.toast.classList.remove('show');
+  }
   function toast(msg) {
     els.toast.textContent = msg;
     els.toast.classList.add('show');
@@ -907,7 +931,7 @@
         <li>A face-up card can move onto the top card of another column of the <b>same group</b>, or to an empty column. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. A move onto a card of a <b>different group</b> is a wrong pick: the card goes back, and it costs 1 move.</li>
         <li>Tapping the deck draws a card. That costs 1 move. When the deck is empty, tapping it shuffles the drawn cards back into the deck and draws one, for 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
-        <li><b>Hint</b> (1 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>
+        <li><b>Hint</b> (1 per level) shows the group of a word. If that group has not started, the Hint places its crown card to start it. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>
       </ul>`, [{ label: 'Got it', cls: 'btn' }]);
   }
 

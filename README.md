@@ -35,7 +35,8 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 - Clear the board before the moves run out. There is no timer.
 - Winning a level shows fireworks and confetti (about 3 seconds), the stars (3 for no wrong picks, 2 for one,
   1 for more; Undo does not take back a wrong pick), "Perfect!" for no wrong picks, moves left, and progress.
-- 1 Hint, 1 Undo and 1 Joker per level, all free. They refill every level. Undo takes back the last placement, column move or draw, with its move.
+- 1 Hint, 1 Undo and 1 Joker per level, all free. They refill every level.
+  Hint names a word's group; if the group has not started, Hint places the group's crown card to start it (Undo can take it back). Undo takes back the last placement, column move or draw, with its move.
   If a group has no crown card yet, the Joker places that group's crown card (from anywhere on the board or in the deck).
 - If the moves left become fewer than the cards in the deck, the level ends at once (it cannot be won).
 
