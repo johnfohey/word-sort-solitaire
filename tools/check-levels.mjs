@@ -1,11 +1,14 @@
 // Checks levels.json. Run from the project folder:  node tools/check-levels.mjs
-// Fails (exit code 1) if any level is broken, can be lost with perfect play,
-// or has a word that could fit two of its groups.
+// Fails (exit code 1) if any level is broken, cannot be won under the crown rule with
+// draws alone (deck + spare moves), has the wrong number of spare moves, or has a word
+// that could fit two of its groups.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { CATEGORIES } from './categories.mjs';
+import { winsWithDrawsOnly } from './solver.mjs';
+import { spareMoves } from './budget.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { levels } = JSON.parse(readFileSync(join(ROOT, 'levels.json'), 'utf8'));
@@ -13,25 +16,8 @@ const byName = new Map(CATEGORIES.map((c) => [c.name, c]));
 const errors = [];
 const err = (L, msg) => errors.push(`Level ${L}: ${msg}`);
 
-// Plays a level with full knowledge and returns the moves it spends.
-function perfectPlay(level) {
-  const cols = level.columns.map((c) => c.slice());
-  const stock = level.deck.slice();
-  let moves = 0;
-  let placed = 0;
-  const total = level.categories.reduce((n, c) => n + c.words.length, 0);
-  for (;;) {
-    let progress = false;
-    for (const c of cols) while (c.length) { c.pop(); placed++; progress = true; }
-    if (!progress && stock.length) { stock.shift(); moves++; placed++; progress = true; }
-    if (!progress) break;
-  }
-  return { moves, cleared: placed === total };
-}
-
 if (levels.length !== 100) errors.push(`Expected 100 levels, found ${levels.length}`);
 let prevCards = 0;
-let prevSpare = Infinity;
 levels.forEach((lv, i) => {
   const L = i + 1;
   if (lv.id !== L) err(L, `id is ${lv.id}`);
@@ -49,13 +35,11 @@ levels.forEach((lv, i) => {
   const dealt = [...lv.columns.flat(), ...lv.deck];
   if (dealt.length !== owner.size || new Set(dealt).size !== dealt.length || dealt.some((w) => !owner.has(w)))
     err(L, 'cards on the board do not match the word lists');
-  const play = perfectPlay(lv);
-  if (!play.cleared) err(L, 'perfect play does not clear the board');
-  const spare = lv.moves - play.moves;
-  if (spare < 3) err(L, `only ${spare} spare moves`);
+  if (!winsWithDrawsOnly(lv)) err(L, 'cannot be won with draws alone under the crown rule');
+  if (lv.moves - lv.deck.length !== spareMoves(L)) err(L, `${lv.moves - lv.deck.length} spare moves, expected ${spareMoves(L)}`);
+  if (lv.moves < lv.deck.length + 1) err(L, 'move limit is below deck + 1');
   if (dealt.length < prevCards) err(L, 'fewer cards than the level before');
-  if (spare > prevSpare) err(L, 'more spare moves than the level before');
-  prevCards = dealt.length; prevSpare = spare;
+  prevCards = dealt.length;
   // one right group for every word
   for (const c of lv.categories) {
     const bank = byName.get(c.name);

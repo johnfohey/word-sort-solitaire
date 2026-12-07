@@ -94,6 +94,9 @@ export const CATEGORIES = [
   C('garden', 'Garden things', 2, 'home', 'rake hose trowel hoe shears seeds compost mower shed gnome', 'shovel fence'),
   C('planets', 'Planets', 2, 'science', 'mercury venus earth mars jupiter saturn uranus neptune', 'pluto', 'planet'),
 
+  C('flyers', 'Made to fly', 2, 'sky', 'kite plane jet drone glider blimp rocket balloon frisbee airship parachute zeppelin', 'helicopter bird'),
+  C('workplaces', 'Workplaces', 2, 'work', 'office factory hospital bakery studio library salon clinic harbor mine lab gym', 'kitchen garage farm school court theater store'),
+
   // ---------- Tier 3: tricky groups ----------
   C('ball', '___ball', 3, 'words', 'foot basket base hand snow dodge volley eye meat fire pin gum', ''),
   C('fire', 'Fire___', 3, 'words', 'place works truck alarm cracker side proof pit wood fly arm', ''),
@@ -118,4 +121,35 @@ export const CATEGORIES = [
   C('coffee', 'Coffee orders', 3, 'food', 'latte mocha espresso cortado affogato americano lungo frappe macchiato', 'cappuccino', 'java coffee'),
   C('tea', 'Kinds of tea', 3, 'food', 'oolong chai matcha sencha rooibos jasmine herbal chamomile assam', 'green black mint'),
   C('space', 'Space travel', 3, 'science', 'rocket orbit launch capsule shuttle crater rover lander booster', 'comet moon', 'apollo gemini'),
+];
+
+// More words that could be confused with a group once close groups share a level.
+const MORE_NEAR = {
+  veg: 'ginger peanut', desserts: 'waffle pancake milkshake smoothie affogato cocoa', breakfast: 'donut',
+  zoo: 'leopard cheetah jaguar panther cougar lynx chimp baboon lemur', birds: 'kite', furniture: 'mirror',
+  sewing: 'scissors shears', capitals: 'mexico', theater: 'ballet opera', house: 'fire coffee', cake: 'angel',
+  ball: 'cheese fish rice', book: 'check', jobs: 'cook', fish: 'pan',
+};
+for (const c of CATEGORIES) if (MORE_NEAR[c.id]) c.near.push(...MORE_NEAR[c.id].split(' '));
+
+// Groups that sit near each other. From level 20 on, a level takes all 4 groups from one
+// cluster, so cards look like they could go in more than one pile. level: the band that
+// first uses it (1 = from level 20, 2 = from level 45, 3 = from level 75).
+export const CLUSTERS = [
+  { id: 'produce', level: 1, cats: ['fruits', 'veg', 'nuts', 'grains', 'spices', 'breads'] },
+  { id: 'critters', level: 1, cats: ['birds', 'insects', 'ocean', 'reptiles', 'rodents'] },
+  { id: 'home', level: 1, cats: ['kitchen', 'appliances', 'furniture', 'bathroom', 'rooms'] },
+  { id: 'outdoors', level: 1, cats: ['landforms', 'weather', 'trees', 'flowers', 'sky'] },
+  { id: 'animals', level: 1, cats: ['farm', 'babies', 'wildcats', 'primates', 'dogs', 'rodents'] },
+  { id: 'wear', level: 1, cats: ['hats', 'shoes', 'fabrics', 'sewing'] },
+  { id: 'flying', level: 2, cats: ['birds', 'insects', 'flyers', 'sky', 'weather'] },
+  { id: 'work', level: 2, cats: ['jobs', 'workplaces', 'tools', 'school'] },
+  { id: 'workshop', level: 2, cats: ['tools', 'garden', 'sewing', 'kitchen', 'school'] },
+  { id: 'kitchen', level: 2, cats: ['desserts', 'breakfast', 'cheese', 'pasta', 'sauces', 'breads'] },
+  { id: 'cafe', level: 2, cats: ['drinks', 'coffee', 'tea', 'desserts'] },
+  { id: 'places', level: 2, cats: ['countries', 'capitals', 'states', 'rivers', 'money'] },
+  { id: 'arts', level: 2, cats: ['instruments', 'dances', 'composers', 'musicterms', 'painters', 'theater'] },
+  { id: 'science', level: 2, cats: ['planets', 'metals', 'gems', 'elements', 'space', 'sky'] },
+  { id: 'compounds', level: 3, cats: ['ball', 'fire', 'fish', 'cake', 'house'] },
+  { id: 'wordplay', level: 3, cats: ['sun', 'rain', 'book', 'silentk', 'palindromes', 'sounds'] },
 ];

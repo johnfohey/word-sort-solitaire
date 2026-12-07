@@ -6,7 +6,7 @@
   'use strict';
 
   const SAVE_KEY = 'wordSortSolitaire.save.v1';
-  const HINTS_PER_LEVEL = 3;
+  const HINTS_PER_LEVEL = 1;
   const UNDOS_PER_LEVEL = 1;
   const JOKERS_PER_LEVEL = 1;
   const BANDS = ['Seedling', 'Sprout', 'Leaf', 'Branch', 'Grove'];
@@ -122,7 +122,10 @@
       over: false,
     };
     const saved = save.play;
-    if (!fresh && saved && saved.id === id && saved.state) {
+    if (!fresh && saved && saved.id === id && saved.state && !savedStateFits(saved.state, lv, wordCat)) {
+      save.play = null;   // the level was rebuilt: start it fresh (finished levels stay)
+      writeSave();
+    } else if (!fresh && saved && saved.id === id && saved.state) {
       try { Object.assign(G, JSON.parse(JSON.stringify(saved.state))); } catch (e) { /* ignore bad save */ }
       if (typeof G.undos !== 'number') G.undos = UNDOS_PER_LEVEL;
       if (!Array.isArray(G.hinted)) G.hinted = [];
@@ -133,6 +136,18 @@
     render();
     persist();
     if (id === 1 && !fresh && !isDone(1) && !save.seenHelp) { save.seenHelp = true; writeSave(); showHelp(); }
+  }
+
+  // A saved game fits only if every card in it belongs to this level's groups, and each
+  // pile holds cards of its own group.
+  function savedStateFits(st, lv, wordCat) {
+    try {
+      const all = [...st.columns.flat(), ...st.stock, ...st.waste, ...st.piles.flatMap((p) => p.cards)];
+      const total = lv.categories.reduce((n, c) => n + c.words.length, 0);
+      if (all.length !== total || new Set(all).size !== total) return false;
+      if (!all.every((w) => Object.prototype.hasOwnProperty.call(wordCat, w))) return false;
+      return st.piles.every((p) => p.cards.every((w) => wordCat[w] === p.cat));
+    } catch (e) { return false; }
   }
 
   function persist() {
@@ -146,6 +161,10 @@
   const catName = (i) => G.level.categories[i].name;
   const catSize = (i) => G.level.categories[i].words.length;
   const pileOfCat = (cat) => G.piles.findIndex((p) => p.cat === cat);
+  // The crown card of a group is the first word of that category in levels.json.
+  const crownOf = (cat) => G.level.categories[cat].words[0];
+  const isCrown = (word) => crownOf(catOf(word)) === word;
+  const isStarted = (cat) => G.piles.some((p) => p.cat === cat && p.cards.length > 0);
   const cardsLeft = () => G.columns.reduce((n, c) => n + c.length, 0) + G.stock.length + G.waste.length;
 
   function topOf(s) {
@@ -164,10 +183,20 @@
     return out;
   }
   const sameSrc = (a, b) => a && b && a.from === b.from && (a.from === 'waste' || a.col === b.col);
+  // A started pile takes cards of its group. An empty pile (or one a hint named) takes only
+  // the crown card of a group that is not started yet.
   const fitsPile = (word, p) => {
     const cat = catOf(word), pile = G.piles[p];
+    if (pile.cards.length) return pile.cat === cat;
+    if (!isCrown(word)) return false;
     return pile.cat === cat || (pile.cat === null && pileOfCat(cat) === -1);
   };
+  function wrongPickMessage(word, p) {
+    const pile = G.piles[p];
+    if (!pile.cards.length && !isCrown(word)) return 'Only the crown card can start a new group.';
+    if (pile.cat === null || !pile.cards.length) return `"${title(word)}" fits a group you already have.`;
+    return `"${title(word)}" is not in ${catName(pile.cat)}.`;
+  }
 
   // Undo keeps one copy of the board from before the last action.
   function snapshot() {
@@ -186,7 +215,6 @@
     if (G.over) return;
     if (!sel) { toast('Tap a card first, then tap a group.'); return; }
     const word = topOf(sel);
-    const pile = G.piles[p];
     if (fitsPile(word, p)) {
       putCard(sel, p);
     } else {
@@ -197,7 +225,7 @@
       snapshot();
       G.moves--;
       buzz();
-      toast(pile.cat === null ? `"${title(word)}" fits a group you already have.` : `"${title(word)}" is not in ${catName(pile.cat)}.`);
+      toast(wrongPickMessage(word, p));
       render();
       flash(els.piles.children[p], 'flash-bad');
       const back = was.from === 'waste' ? els.waste.querySelector('.card') : els.board.querySelector(`.stack[data-col="${was.col}"] .card.top`);
@@ -211,7 +239,7 @@
     const word = takeTop(s);
     const cat = catOf(word);
     const pile = G.piles[p];
-    const isNew = pile.cat === null;
+    const isNew = !pile.cards.length;
     pile.cat = cat;
     pile.cards.push(word);
     sel = null;
@@ -309,6 +337,8 @@
     persist();
   }
 
+  // Joker: if the card's group is not started, it places that group's crown card
+  // (wherever it is). If the group is started, it places the card itself.
   function useJoker() {
     if (G.over) return;
     if (G.jokers <= 0) { toast('The Joker is used on this level.'); return; }
@@ -318,7 +348,21 @@
     let p = pileOfCat(cat);
     if (p === -1) p = G.piles.findIndex((x) => x.cat === null);
     G.jokers--;
-    putCard(target, p);
+    if (isStarted(cat)) { putCard(target, p); return; }
+    // take the crown card out of its column, the drawn pile or the deck
+    snapshot();
+    const crown = crownOf(cat);
+    for (const list of [...G.columns, G.waste, G.stock]) {
+      const i = list.indexOf(crown);
+      if (i !== -1) { list.splice(i, 1); break; }
+    }
+    G.piles[p].cat = cat;
+    G.piles[p].cards.push(crown);
+    sel = null;
+    toast(`Joker placed the crown card "${title(crown)}". New group: ${catName(cat)}`);
+    render();
+    flash(els.piles.children[p], 'flash-ok');
+    if (cardsLeft() === 0) win(); else afterSpend();
   }
 
   function win() {
@@ -379,7 +423,7 @@
       b.dataset.pile = i;
       if (p.cat === null) {
         b.classList.add('hidden-group');
-        b.setAttribute('aria-label', 'Hidden group. The first card you put here starts a new group.');
+        b.setAttribute('aria-label', 'Hidden group. Only a crown card can start a new group here.');
       } else {
         const n = p.cards.length, total = catSize(p.cat);
         b.classList.add('claimed');
@@ -411,7 +455,8 @@
     const f = fitCard(word, els.waste.clientWidth || 78, 18);
     c.textContent = f.text;
     c.style.fontSize = f.size + 'px';
-    c.setAttribute('aria-label', `Drawn card ${title(word)}`);
+    markCrown(c, word);
+    c.setAttribute('aria-label', `Drawn card ${title(word)}${isCrown(word) ? ', crown card' : ''}`);
     c.addEventListener('click', () => { if (tapAllowed()) select({ from: 'waste' }); });
     els.waste.appendChild(c);
   }
@@ -449,7 +494,8 @@
           const f = fitCard(word, cardW, base);
           c.textContent = f.text;
           c.style.fontSize = f.size + 'px';
-          c.setAttribute('aria-label', `${title(word)}, column ${ci + 1}`);
+          markCrown(c, word);
+          c.setAttribute('aria-label', `${title(word)}${isCrown(word) ? ', crown card' : ''}, column ${ci + 1}`);
           if (sel && sel.from === 'col' && sel.col === ci) c.classList.add('selected');
         } else {
           c.className = 'card back';
@@ -461,7 +507,9 @@
       if (sel && !(sel.from === 'col' && sel.col === ci)) {
         const slot = document.createElement('button');
         slot.className = 'move-slot';
-        slot.style.top = (col.length ? Math.min((col.length - 1) * step + Math.round(cardH * 0.45), H - cardH) : 0) + 'px';
+        const slotH = col.length ? Math.min(cardH, 58) : cardH;
+        slot.style.height = slotH + 'px';
+        slot.style.top = (col.length ? Math.min((col.length - 1) * step + cardH + 6, H - slotH) : 0) + 'px';
         slot.innerHTML = 'Move here<small>1 move</small>';
         slot.setAttribute('aria-label', `Move card to column ${ci + 1}, costs 1 move`);
         st.appendChild(slot);
@@ -564,7 +612,7 @@
     const d = drag;
     drag = null;
     if (!d.active) return;            // no movement: the click event plays it as a tap
-    suppressClickUntil = performance.now() + 400;
+    suppressClickUntil = performance.now() + 250;
     const t = d.target;
     if (t) t.el.classList.remove('drop-hover');
     if (!G || G.over) { d.ghost.remove(); return; }
@@ -602,19 +650,27 @@
   document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
 
   // ---------------- helpers ----------------
+  function markCrown(el, word) {
+    if (!isCrown(word)) return;
+    el.classList.add('crown-card');
+    const m = document.createElement('span');
+    m.className = 'card-crown';
+    m.setAttribute('aria-hidden', 'true');
+    el.appendChild(m);
+  }
   function title(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
   function esc(s) { return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
   // Font size for a word on a card. A long word on a narrow card breaks onto two lines.
   // Widths are rough em sizes for a bold rounded font; m and w are wide, i/l/t/f/j/r narrow.
   function emWidth(text) {
     let w = 0;
-    for (const ch of text.toLowerCase()) w += 'mw'.includes(ch) ? 0.92 : 'iljtfr'.includes(ch) ? 0.4 : '-'.includes(ch) ? 0.4 : 0.62;
+    for (const ch of text.toLowerCase()) w += 'mw'.includes(ch) ? 0.92 : 'iljtfr'.includes(ch) ? 0.42 : '-'.includes(ch) ? 0.4 : 0.65;
     return w + 0.08; // first letter is a capital
   }
   function fitCard(word, width, base) {
-    const room = width - 14;
+    const room = width - 12;
     const one = Math.floor(room / emWidth(word));
-    if (one >= Math.min(base, 14) || word.length < 6) return { text: title(word), size: Math.max(10, Math.min(base, one)) };
+    if (one >= Math.min(base, 12) || word.length < 6) return { text: title(word), size: Math.max(10, Math.min(base, one)) };
     const cut = Math.ceil(word.length / 2);
     const a = title(word).slice(0, cut) + '-', b = word.slice(cut);
     const two = Math.floor(room / Math.max(emWidth(a), emWidth(b)));
@@ -656,12 +712,13 @@
       <p>Every level has <b>4 hidden groups</b>. Sort every word card into its group.</p>
       <ul>
         <li>Drag a top card onto a group pile. Or tap the card, then tap the pile.</li>
-        <li>A dark pile is a hidden group. The first card you put there starts a new group, and its name shows.</li>
+        <li>Each group has one <b>crown card</b>, marked with a small gold crown. A dark pile is a hidden group. <b>Only a crown card can start a group</b> there, and then the group's name shows. Any other card on a dark pile is a wrong pick.</li>
+        <li>After a group has its crown card, the other cards of that group go on top of it.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
         <li>Moving a card to another column costs 1 move. It shows the card below.</li>
         <li>Tapping the deck draws a card. That costs 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
-        <li><b>Hint</b> (3 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. All are free and refill every level.</li>
+        <li><b>Hint</b> (1 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>
       </ul>`, [{ label: 'Got it', cls: 'btn' }]);
   }
 

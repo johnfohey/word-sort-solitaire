@@ -22,11 +22,14 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 
 - Each level has 4 hidden groups. Every word belongs to exactly one group.
 - Drag a top card (or the drawn card) onto a group pile or another column. Or tap the card, then tap where it goes.
-- A dark pile is a hidden group. The first card placed there starts a new group and shows its name.
+- Each group has one crown card (gold crown mark): the first word of that category in `levels.json`.
+  Only a crown card can start a group on an empty (dark) pile. Any other card there is a wrong pick.
+- After a group has its crown card, the other cards of that group stack on it.
 - A right pick is free. A wrong pick costs 1 move and the card goes back.
 - Moving a card to another column costs 1 move. Drawing from the deck costs 1 move.
 - Clear the board before the moves run out. There is no timer.
-- 3 free Hints, 1 Undo and 1 free Joker per level. They refill every level. Undo takes back the last placement, column move or draw, with its move.
+- 1 Hint, 1 Undo and 1 Joker per level, all free. They refill every level. Undo takes back the last placement, column move or draw, with its move.
+  If a group has no crown card yet, the Joker places that group's crown card (from anywhere on the board or in the deck).
 - If the moves left become fewer than the cards in the deck, the level ends at once (it cannot be won).
 
 ## Files
@@ -39,6 +42,8 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline cache and home-screen icon |
 | `tools/categories.mjs` | The word bank (101 groups) |
 | `tools/build-levels.mjs` | Makes `levels.json` and `levels.js` from the word bank |
+| `tools/solver.mjs` | Checks that a level can be won with draws alone under the crown rule |
+| `tools/budget.mjs` | Spare moves per level number |
 | `tools/check-levels.mjs` | Checks every level |
 
 ## Level format
@@ -58,19 +63,28 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 1. Edit groups in `tools/categories.mjs`. Add any word that could be confused with a group to its `near` list.
 2. Run `node tools/build-levels.mjs`.
 3. Run `node tools/check-levels.mjs`. It fails if a word could fit two groups in one level, if a level
-   has fewer than 3 spare moves, or if a level is easier than the one before it.
+   cannot be won with draws alone under the crown rule, or if its spare moves do not match `tools/budget.mjs`.
 4. Change `VERSION` in `sw.js` so phones get the new files.
+
+If you rebuild the levels, a saved game that no longer matches its level is dropped when the level opens.
+Finished levels stay finished.
 
 You can also edit `levels.json` by hand. Run the check after, and copy it to `levels.js` (or rebuild).
 
 ## Difficulty curve
 
-| Levels | Cards | Columns | Spare moves | Groups |
-| --- | --- | --- | --- | --- |
-| 1–12 | 16 | 4 | 10 → 9 | everyday |
-| 13–30 | 20 | 4–5 | 9 → 8 | everyday, some medium |
-| 31–55 | 24 | 5–6 | 8 → 7 | medium |
-| 56–80 | 28 | 6 | 7 → 5 | medium and tricky |
-| 81–100 | 32 | 6 | 5 → 4 | mostly tricky (wordplay like `___ball`, `Sun___`) |
+| Levels | Cards | Columns | Deck | Spare moves | Groups |
+| --- | --- | --- | --- | --- | --- |
+| 1–9 | 16 | 4 | 4 | 3 | four unrelated everyday groups |
+| 10–19 | 20 | 5 | 6 | 2 | four unrelated groups |
+| 20–29 | 24 | 5 | 7 | 1 | four close groups from one cluster |
+| 30–59 | 32 | 6 | 9 | 1 | close groups |
+| 60–100 | 32 | 6 | 10 | 1 | close groups; wordplay clusters from level 75 |
 
-"Spare moves" is the move limit minus the draws that perfect play needs. That is room for wrong picks and column moves.
+- Move limit = cards in the deck + spare moves (`tools/budget.mjs`).
+- Close groups: from level 20 on, all 4 groups come from one cluster in `tools/categories.mjs`
+  (for example Fruits, Vegetables, Nuts, Grains). Every word still fits exactly one group: a word is
+  never used if it is in another chosen group's `words` or `near` list.
+- Every level can be won by drawing every card, with no column moves (`tools/solver.mjs`),
+  so a player never has to guess where a face-down crown card is. The generator re-deals until this is true.
+- 1 Hint, 1 Undo and 1 Joker per level.
