@@ -30,7 +30,8 @@ all files, so the game then works with no network. (Service workers need HTTPS o
   the same group, or to an empty column. Drag it, tap one card then the other, or tap "Move here". That costs 1 move.
   A move onto a card of a different group is a wrong pick: the card goes back, and it costs 1 move.
   A card stays face up once it has been seen.
-- Drawing from the deck costs 1 move.
+- Drawing from the deck costs 1 move. When the deck is empty, tapping it shuffles the drawn cards (the waste
+  pile) back into the deck and draws one, for 1 move. Cards on piles and in columns stay where they are.
 - Clear the board before the moves run out. There is no timer.
 - Winning a level shows fireworks and confetti (about 3 seconds), the stars (3 for no wrong picks, 2 for one,
   1 for more; Undo does not take back a wrong pick), "Perfect!" for no wrong picks, moves left, and progress.

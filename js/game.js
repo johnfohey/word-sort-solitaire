@@ -291,7 +291,24 @@
 
   function draw() {
     if (G.over) return;
-    if (!G.stock.length) { toast('The deck is empty.'); return; }
+    if (!G.stock.length) {
+      // Deck empty: shuffle the drawn cards back into the deck and draw one (1 move).
+      if (!G.waste.length) return;               // nothing to shuffle
+      if (!spend('a draw')) return;
+      const stuck = G.waste[G.waste.length - 1];
+      const deck = G.waste.slice();
+      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      // with two or more cards, do not draw the card that was just stuck on top
+      if (deck.length > 1 && deck[0] === stuck) { const k = 1 + Math.floor(Math.random() * (deck.length - 1)); [deck[0], deck[k]] = [deck[k], deck[0]]; }
+      G.waste = [];
+      G.stock = deck;
+      G.waste.push(G.stock.shift());
+      sel = null;
+      toast('Deck shuffled');
+      render();
+      afterSpend();
+      return;
+    }
     if (!spend('a draw')) return;
     G.waste.push(G.stock.shift());
     sel = null;
@@ -563,7 +580,9 @@
     els.joker.disabled = G.jokers <= 0;
     els.deckCount.textContent = G.stock.length;
     els.deck.classList.toggle('empty', !G.stock.length);
-    els.deck.setAttribute('aria-label', G.stock.length ? `Draw a card, ${G.stock.length} left, costs 1 move` : 'Deck is empty');
+    els.deck.classList.toggle('refill', !G.stock.length && G.waste.length > 0);
+    els.deck.setAttribute('aria-label', G.stock.length ? `Draw a card, ${G.stock.length} left, costs 1 move`
+      : G.waste.length ? 'Shuffle the drawn cards back into the deck and draw one, costs 1 move' : 'Deck is empty');
     renderPiles();
     renderWaste();
     renderBoard();
@@ -886,7 +905,7 @@
         <li>After a group has its crown card, the other cards of that group go on top of it.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
         <li>A face-up card can move onto the top card of another column of the <b>same group</b>, or to an empty column. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. A move onto a card of a <b>different group</b> is a wrong pick: the card goes back, and it costs 1 move.</li>
-        <li>Tapping the deck draws a card. That costs 1 move.</li>
+        <li>Tapping the deck draws a card. That costs 1 move. When the deck is empty, tapping it shuffles the drawn cards back into the deck and draws one, for 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
         <li><b>Hint</b> (1 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>
       </ul>`, [{ label: 'Got it', cls: 'btn' }]);
