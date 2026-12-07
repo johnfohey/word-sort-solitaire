@@ -21,11 +21,12 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 ## How it plays
 
 - Each level has 4 hidden groups. Every word belongs to exactly one group.
-- Tap a top card, then tap a group pile. An empty pile starts a new group and shows its name.
+- Drag a top card (or the drawn card) onto a group pile or another column. Or tap the card, then tap where it goes.
+- A dark pile is a hidden group. The first card placed there starts a new group and shows its name.
 - A right pick is free. A wrong pick costs 1 move and the card goes back.
 - Moving a card to another column costs 1 move. Drawing from the deck costs 1 move.
 - Clear the board before the moves run out. There is no timer.
-- 3 free Hints and 1 free Joker per level. They refill every level.
+- 3 free Hints, 1 Undo and 1 free Joker per level. They refill every level. Undo takes back the last placement, column move or draw, with its move.
 - If the moves left become fewer than the cards in the deck, the level ends at once (it cannot be won).
 
 ## Files

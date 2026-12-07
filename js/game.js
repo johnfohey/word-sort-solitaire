@@ -7,6 +7,7 @@
 
   const SAVE_KEY = 'wordSortSolitaire.save.v1';
   const HINTS_PER_LEVEL = 3;
+  const UNDOS_PER_LEVEL = 1;
   const JOKERS_PER_LEVEL = 1;
   const BANDS = ['Seedling', 'Sprout', 'Leaf', 'Branch', 'Grove'];
 
@@ -14,7 +15,8 @@
   const els = {
     mapScreen: $('map-screen'), gameScreen: $('game-screen'), grid: $('level-grid'), mapProgress: $('map-progress'),
     board: $('board'), piles: $('piles'), deck: $('deck'), deckCount: $('deck-count'), waste: $('waste'),
-    moves: $('moves-count'), levelLabel: $('level-label'), hint: $('btn-hint'), hintCount: $('hint-count'),
+    moves: $('moves-count'), ribbon: document.querySelector('.ribbon'), pips: $('pips'), levelLabel: $('level-label'),
+    hint: $('btn-hint'), hintCount: $('hint-count'), undo: $('btn-undo'), undoCount: $('undo-count'),
     joker: $('btn-joker'), jokerCount: $('joker-count'), toast: $('toast'),
     modal: $('modal'), modalTitle: $('modal-title'), modalBody: $('modal-body'), modalActions: $('modal-actions'),
   };
@@ -23,6 +25,9 @@
   let G = null;          // the level being played
   let sel = null;        // selected card: { from: 'col', col: n } or { from: 'waste' }
   let toastTimer = 0;
+  let drag = null;       // the card being dragged, if any
+  let suppressClickUntil = 0;
+  const tapAllowed = () => performance.now() >= suppressClickUntil;
 
   // ---------------- saving ----------------
   function readSave() {
@@ -103,7 +108,6 @@
     lv.categories.forEach((c, i) => c.words.forEach((w) => { wordCat[w] = i; }));
     G = {
       id, level: lv, wordCat,
-      longest: Math.max(...Object.keys(wordCat).map((w) => w.length)),
       startDepth: Math.max(...lv.columns.map((c) => c.length)),
       columns: lv.columns.map((c) => c.slice()),
       stock: lv.deck.slice(),
@@ -111,12 +115,17 @@
       piles: [0, 1, 2, 3].map(() => ({ cat: null, cards: [] })),
       moves: lv.moves,
       hints: HINTS_PER_LEVEL,
+      undos: UNDOS_PER_LEVEL,
       jokers: JOKERS_PER_LEVEL,
+      last: null,     // the board before the last placement, column move or draw (for Undo)
+      hinted: [],     // groups that a hint named before any card went in
       over: false,
     };
     const saved = save.play;
     if (!fresh && saved && saved.id === id && saved.state) {
       try { Object.assign(G, JSON.parse(JSON.stringify(saved.state))); } catch (e) { /* ignore bad save */ }
+      if (typeof G.undos !== 'number') G.undos = UNDOS_PER_LEVEL;
+      if (!Array.isArray(G.hinted)) G.hinted = [];
     }
     sel = null;
     els.levelLabel.textContent = `Level ${id}`;
@@ -128,8 +137,8 @@
 
   function persist() {
     if (!G || G.over) return;
-    const { columns, stock, waste, piles, moves, hints, jokers } = G;
-    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, jokers } };
+    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted } = G;
+    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted } };
     writeSave();
   }
 
@@ -155,6 +164,16 @@
     return out;
   }
   const sameSrc = (a, b) => a && b && a.from === b.from && (a.from === 'waste' || a.col === b.col);
+  const fitsPile = (word, p) => {
+    const cat = catOf(word), pile = G.piles[p];
+    return pile.cat === cat || (pile.cat === null && pileOfCat(cat) === -1);
+  };
+
+  // Undo keeps one copy of the board from before the last action.
+  function snapshot() {
+    const { columns, stock, waste, piles, moves } = G;
+    G.last = JSON.parse(JSON.stringify({ columns, stock, waste, piles, moves }));
+  }
 
   // ---------------- actions ----------------
   function select(s) {
@@ -167,16 +186,15 @@
     if (G.over) return;
     if (!sel) { toast('Tap a card first, then tap a group.'); return; }
     const word = topOf(sel);
-    const cat = catOf(word);
     const pile = G.piles[p];
-    const ok = pile.cat === cat || (pile.cat === null && pileOfCat(cat) === -1);
-    if (ok) {
+    if (fitsPile(word, p)) {
       putCard(sel, p);
     } else {
       // wrong pick: the card goes back and costs one move
       const was = sel;
       sel = null;
       if (G.moves <= 0) { render(); lose('That was not its group, and no moves are left.'); return; }
+      snapshot();
       G.moves--;
       buzz();
       toast(pile.cat === null ? `"${title(word)}" fits a group you already have.` : `"${title(word)}" is not in ${catName(pile.cat)}.`);
@@ -189,6 +207,7 @@
   }
 
   function putCard(s, p) {
+    snapshot();
     const word = takeTop(s);
     const cat = catOf(word);
     const pile = G.piles[p];
@@ -205,6 +224,7 @@
 
   function spend(what) {
     if (G.moves <= 0) { toast(`No moves left for ${what}.`); return false; }
+    snapshot();
     G.moves--;
     return true;
   }
@@ -231,7 +251,7 @@
   function moveTo(col) {
     if (G.over || !sel) return;
     if (sel.from === 'col' && sel.col === col) return;
-    if (!spend('a move')) return;
+    if (!spend('a move')) { sel = null; render(); return; }
     G.columns[col].push(takeTop(sel));
     sel = null;
     render();
@@ -261,13 +281,31 @@
     sel = target;
     if (p === -1) {
       p = G.piles.findIndex((x) => x.cat === null);
-      G.piles[p].cat = cat;  // label an empty pile with the new group
+      G.piles[p].cat = cat;  // name an empty pile with the new group
+      G.hinted.push(cat);
       toast(`"${title(word)}" goes in a new group: ${catName(cat)}`);
     } else {
       toast(`"${title(word)}" goes in ${catName(cat)}`);
     }
     render();
     flash(els.piles.children[p], 'hinted');
+    persist();
+  }
+
+  function useUndo() {
+    if (G.over) return;
+    if (G.undos <= 0) { toast('Undo is used on this level.'); return; }
+    if (!G.last) { toast('Nothing to undo yet.'); return; }
+    Object.assign(G, G.last);
+    G.last = null;
+    G.undos--;
+    // a group that a hint named stays named
+    G.hinted.forEach((cat) => {
+      if (pileOfCat(cat) === -1) { const p = G.piles.findIndex((x) => x.cat === null); if (p !== -1) G.piles[p].cat = cat; }
+    });
+    sel = null;
+    toast('Undone.');
+    render();
     persist();
   }
 
@@ -306,7 +344,7 @@
     save.play = null;
     writeSave();
     render();
-    openModal('Out of moves', `<p>${esc(reason)}</p><p class="muted">Try again. Hints and the Joker refill every time.</p>`, [
+    openModal('Out of moves', `<p>${esc(reason)}</p><p class="muted">Try again. Hints, Undo and the Joker refill every time.</p>`, [
       { label: 'Try again', cls: 'btn', fn: () => startLevel(G.id, true) },
       { label: 'Level map', cls: 'btn secondary', fn: renderMap },
     ]);
@@ -315,10 +353,15 @@
   // ---------------- rendering ----------------
   function render() {
     els.moves.textContent = G.moves;
-    els.moves.parentElement.classList.toggle('low', G.moves <= 3);
+    els.ribbon.classList.toggle('low', G.moves <= 3);
+    const full = G.piles.filter((p) => p.cat !== null && p.cards.length === catSize(p.cat)).length;
+    [...els.pips.children].forEach((pip, i) => pip.classList.toggle('on', i < full));
+    els.pips.setAttribute('aria-label', `Groups complete: ${full} of 4`);
     els.hintCount.textContent = G.hints;
+    els.undoCount.textContent = G.undos;
     els.jokerCount.textContent = G.jokers;
     els.hint.disabled = G.hints <= 0;
+    els.undo.disabled = G.undos <= 0;
     els.joker.disabled = G.jokers <= 0;
     els.deckCount.textContent = G.stock.length;
     els.deck.classList.toggle('empty', !G.stock.length);
@@ -335,22 +378,22 @@
       b.className = 'pile';
       b.dataset.pile = i;
       if (p.cat === null) {
-        b.innerHTML = '<span class="pile-q">?</span><span class="pile-count">New group</span>';
-        b.setAttribute('aria-label', 'Empty group pile');
+        b.classList.add('hidden-group');
+        b.setAttribute('aria-label', 'Hidden group. The first card you put here starts a new group.');
       } else {
         const n = p.cards.length, total = catSize(p.cat);
         b.classList.add('claimed');
         if (n === total) b.classList.add('full');
+        const crown = document.createElement('span'); crown.className = 'pile-crown';
+        const count = document.createElement('span'); count.className = 'pile-count'; count.textContent = `${n}/${total}`;
         const name = document.createElement('span'); name.className = 'pile-name'; name.textContent = catName(p.cat);
         const longWord = Math.max(...catName(p.cat).split(/\s+/).map((w) => w.length));
-        if (longWord >= 9) name.classList.add('small');
-        const count = document.createElement('span'); count.className = 'pile-count'; count.textContent = n === total ? 'Done ✓' : `${n} / ${total}`;
-        b.append(name, count);
+        if (longWord >= 8) name.classList.add('small');
+        b.append(crown, count, name);
         if (n && n < total) { const last = document.createElement('span'); last.className = 'pile-last'; last.textContent = title(p.cards[n - 1]); b.append(last); }
         b.setAttribute('aria-label', `${catName(p.cat)}, ${n} of ${total}`);
       }
-      if (sel) b.classList.add('armed');
-      b.addEventListener('click', () => placeOnPile(i));
+      b.addEventListener('click', () => { if (tapAllowed()) placeOnPile(i); });
       els.piles.appendChild(b);
     });
   }
@@ -362,42 +405,33 @@
     if (G.waste.length > 1) { const u = document.createElement('div'); u.className = 'waste-under'; els.waste.appendChild(u); }
     const word = G.waste[G.waste.length - 1];
     const c = document.createElement('button');
-    c.className = 'card face';
+    c.className = 'card face top';
+    c.dataset.drag = 'waste';
     if (sel && sel.from === 'waste') c.classList.add('selected');
-    c.textContent = title(word);
-    c.style.fontSize = fit(word, Math.min(170, els.waste.clientWidth || 150), 23) + 'px';
+    const f = fitCard(word, els.waste.clientWidth || 78, 18);
+    c.textContent = f.text;
+    c.style.fontSize = f.size + 'px';
     c.setAttribute('aria-label', `Drawn card ${title(word)}`);
-    c.addEventListener('click', () => select({ from: 'waste' }));
+    c.addEventListener('click', () => { if (tapAllowed()) select({ from: 'waste' }); });
     els.waste.appendChild(c);
   }
 
+  // Columns always stand upright, side by side, with the cards overlapping downward.
   function renderBoard() {
     const board = els.board;
     const n = G.columns.length;
     const W = board.clientWidth, H = board.clientHeight;
-    const gap = n >= 6 ? 6 : 8;
-    const depth = Math.max(G.startDepth + 1, ...G.columns.map((c) => c.length + (sel ? 1 : 0)));
-    const colW = (W - gap * (n - 1)) / n;
-    const needW = G.longest * 0.62 * 18 + 18;
-    const mode = colW >= Math.max(needW, 86) ? 'cols' : 'rows';
-    let cardW, cardH, dx = 0, dy = 0, base, rowGap = gap;
-    if (mode === 'rows') {
-      const rowH = Math.min(74, (H - gap * (n - 1)) / n);
-      cardH = Math.max(40, rowH);
-      rowGap = Math.max(gap, Math.min(18, (H - cardH * n) / Math.max(1, n - 1)));
-      cardW = Math.min(176, Math.max(112, W * 0.44));
-      dx = depth > 1 ? Math.max(6, Math.min(16, (W - cardW - 96) / (depth - 1))) : 0;
-      base = Math.min(24, cardH * 0.4);
-    } else {
-      cardW = Math.min(150, colW);
-      cardH = Math.min(76, Math.max(54, cardW * 0.55));
-      dy = depth > 1 ? Math.max(8, Math.min(24, (H - cardH * 2 - 8) / (depth - 1))) : 0;
-      base = 21;
-    }
-    board.className = `board ${mode}`;
+    const gap = n >= 6 ? 5 : n === 5 ? 6 : 8;
+    const depth = Math.max(G.startDepth, ...G.columns.map((c) => c.length + (sel ? 1 : 0)));
+    const cardW = Math.min(96, Math.floor((W - gap * (n - 1)) / n));
+    let cardH = Math.round(cardW * 1.3);
+    const minStep = 12;
+    if (depth > 1 && (depth - 1) * minStep + cardH > H) cardH = Math.max(52, H - (depth - 1) * minStep);
+    const step = depth > 1 ? Math.max(minStep, Math.min(Math.round(cardH * 0.3), (H - cardH) / (depth - 1))) : 0;
+    const base = Math.min(20, Math.max(13, cardW * 0.24));
     board.style.setProperty('--card-w', cardW + 'px');
     board.style.setProperty('--card-h', cardH + 'px');
-    board.style.setProperty('--gap', (mode === 'rows' ? rowGap : gap) + 'px');
+    board.style.setProperty('--gap', gap + 'px');
     board.textContent = '';
 
     G.columns.forEach((col, ci) => {
@@ -408,12 +442,13 @@
       col.forEach((word, k) => {
         const isTop = k === col.length - 1;
         const c = document.createElement(isTop ? 'button' : 'div');
-        c.style.left = k * dx + 'px';
-        c.style.top = k * dy + 'px';
+        c.style.top = k * step + 'px';
         if (isTop) {
           c.className = 'card face top';
-          c.textContent = title(word);
-          c.style.fontSize = fit(word, cardW, base) + 'px';
+          c.dataset.drag = 'col:' + ci;
+          const f = fitCard(word, cardW, base);
+          c.textContent = f.text;
+          c.style.fontSize = f.size + 'px';
           c.setAttribute('aria-label', `${title(word)}, column ${ci + 1}`);
           if (sel && sel.from === 'col' && sel.col === ci) c.classList.add('selected');
         } else {
@@ -422,19 +457,11 @@
         }
         st.appendChild(c);
       });
-      // when a card is selected, every other column offers a "move here" slot
+      // when a card is selected, every other column offers a "move here" slot under its top card
       if (sel && !(sel.from === 'col' && sel.col === ci)) {
-        const k = col.length;
         const slot = document.createElement('button');
         slot.className = 'move-slot';
-        if (mode === 'rows') {
-          const x = col.length ? Math.min((k - 1) * dx + cardW + 6, W - 84) : 0;
-          slot.style.left = x + 'px'; slot.style.top = '0px';
-          slot.style.width = (col.length ? 84 : cardW) + 'px';
-        } else {
-          slot.style.left = '0px';
-          slot.style.top = (col.length ? Math.min((k - 1) * dy + cardH + 6, H - cardH) : 0) + 'px';
-        }
+        slot.style.top = (col.length ? Math.min((col.length - 1) * step + Math.round(cardH * 0.45), H - cardH) : 0) + 'px';
         slot.innerHTML = 'Move here<small>1 move</small>';
         slot.setAttribute('aria-label', `Move card to column ${ci + 1}, costs 1 move`);
         st.appendChild(slot);
@@ -444,7 +471,7 @@
   }
 
   function onBoardTap(e) {
-    if (!G || G.over) return;
+    if (!G || G.over || !tapAllowed()) return;
     const st = e.target.closest('.stack');
     if (!st) { if (sel) select(sel); return; }
     const col = Number(st.dataset.col);
@@ -458,11 +485,140 @@
     if (sel && !(sel.from === 'col' && sel.col === col)) moveTo(col);
   }
 
+  // ---------------- drag and drop (Pointer Events: touch, pen and mouse) ----------------
+  const hit = (r, x, y, pad) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+
+  function dropTargetAt(x, y) {
+    const piles = [...els.piles.children];
+    for (let i = 0; i < piles.length; i++) {
+      if (hit(piles[i].getBoundingClientRect(), x, y, 6)) return { type: 'pile', index: i, el: piles[i] };
+    }
+    for (const st of els.board.children) {
+      const col = Number(st.dataset.col);
+      if (drag.src.from === 'col' && drag.src.col === col) continue;
+      if (hit(st.getBoundingClientRect(), x, y, 3)) return { type: 'col', index: col, el: st };
+    }
+    return null;
+  }
+
+  function onPointerDown(e) {
+    if (!G || G.over || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (els.gameScreen.classList.contains('hidden') || !els.modal.classList.contains('hidden')) return;
+    const el = e.target.closest('[data-drag]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const d = el.dataset.drag;
+    drag = {
+      src: d === 'waste' ? { from: 'waste' } : { from: 'col', col: Number(d.split(':')[1]) },
+      el, id: e.pointerId, x0: e.clientX, y0: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top,
+      rect: r, active: false, ghost: null, target: null,
+    };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+  }
+
+  function startDrag() {
+    drag.active = true;
+    const g = drag.el.cloneNode(true);
+    g.removeAttribute('data-drag');
+    g.removeAttribute('aria-label');
+    g.className = 'card face ghost';
+    g.style.width = drag.rect.width + 'px';
+    g.style.height = drag.rect.height + 'px';
+    g.style.fontSize = getComputedStyle(drag.el).fontSize;
+    g.style.left = drag.rect.left + 'px';
+    g.style.top = drag.rect.top + 'px';
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.el.classList.add('drag-src');
+  }
+
+  function setHover(t) {
+    if (drag.target && (!t || drag.target.el !== t.el)) drag.target.el.classList.remove('drop-hover');
+    drag.target = t;
+    if (t) t.el.classList.add('drop-hover');
+  }
+
+  function onPointerMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+      startDrag();
+    }
+    e.preventDefault();
+    drag.ghost.style.left = e.clientX - drag.ox + 'px';
+    drag.ghost.style.top = e.clientY - drag.oy + 'px';
+    setHover(dropTargetAt(e.clientX, e.clientY));
+  }
+
+  function sendBack(d, then) {
+    const g = d.ghost;
+    g.classList.add('returning');
+    g.style.left = d.rect.left + 'px';
+    g.style.top = d.rect.top + 'px';
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => { g.remove(); then(); }, reduce ? 0 : 190);
+  }
+
+  function onPointerUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.active) return;            // no movement: the click event plays it as a tap
+    suppressClickUntil = performance.now() + 400;
+    const t = d.target;
+    if (t) t.el.classList.remove('drop-hover');
+    if (!G || G.over) { d.ghost.remove(); return; }
+    if (t && t.type === 'pile') {
+      sel = d.src;
+      if (fitsPile(topOf(d.src), t.index)) { d.ghost.remove(); placeOnPile(t.index); }
+      else sendBack(d, () => placeOnPile(t.index));   // wrong group: the card goes back and costs 1 move
+      return;
+    }
+    if (t && t.type === 'col') {
+      d.ghost.remove();
+      sel = d.src;
+      moveTo(t.index);                // costs 1 move, shows the card below
+      return;
+    }
+    sendBack(d, () => { sel = null; render(); });   // dropped anywhere else: back, no cost
+  }
+
+  function onPointerCancel(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.active) return;
+    if (d.target) d.target.el.classList.remove('drop-hover');
+    d.ghost.remove();
+    sel = null;
+    render();
+  }
+
+  document.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('pointermove', onPointerMove, { passive: false });
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerCancel);
+  // iOS Safari: keep the page still while a card is held
+  document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
+
   // ---------------- helpers ----------------
   function title(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
   function esc(s) { return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
-  function fit(word, width, base) {
-    return Math.max(12, Math.min(base, Math.floor((width - 20) / (word.length * 0.68))));
+  // Font size for a word on a card. A long word on a narrow card breaks onto two lines.
+  // Widths are rough em sizes for a bold rounded font; m and w are wide, i/l/t/f/j/r narrow.
+  function emWidth(text) {
+    let w = 0;
+    for (const ch of text.toLowerCase()) w += 'mw'.includes(ch) ? 0.92 : 'iljtfr'.includes(ch) ? 0.4 : '-'.includes(ch) ? 0.4 : 0.62;
+    return w + 0.08; // first letter is a capital
+  }
+  function fitCard(word, width, base) {
+    const room = width - 14;
+    const one = Math.floor(room / emWidth(word));
+    if (one >= Math.min(base, 14) || word.length < 6) return { text: title(word), size: Math.max(10, Math.min(base, one)) };
+    const cut = Math.ceil(word.length / 2);
+    const a = title(word).slice(0, cut) + '-', b = word.slice(cut);
+    const two = Math.floor(room / Math.max(emWidth(a), emWidth(b)));
+    return { text: a + '\n' + b, size: Math.max(10, Math.min(base, two)) };
   }
   function flash(el, cls) {
     if (!el) return;
@@ -499,13 +655,13 @@
     openModal('How to play', `
       <p>Every level has <b>4 hidden groups</b>. Sort every word card into its group.</p>
       <ul>
-        <li>Tap a top card, then tap a group pile.</li>
-        <li>An empty pile <b>?</b> starts a new group. The group name shows when the first card goes in.</li>
+        <li>Drag a top card onto a group pile. Or tap the card, then tap the pile.</li>
+        <li>A dark pile is a hidden group. The first card you put there starts a new group, and its name shows.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
         <li>Moving a card to another column costs 1 move. It shows the card below.</li>
         <li>Tapping the deck draws a card. That costs 1 move.</li>
         <li>Clear the board before your moves run out. There is no timer.</li>
-        <li><b>Hint</b> (3 per level) shows the group of a word. <b>Joker</b> (1 per level) puts a card in its group for you. Both are free and refill every level.</li>
+        <li><b>Hint</b> (3 per level) shows the group of a word. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. All are free and refill every level.</li>
       </ul>`, [{ label: 'Got it', cls: 'btn' }]);
   }
 
@@ -520,9 +676,10 @@
   els.board.addEventListener('click', onBoardTap);
   els.deck.addEventListener('click', () => G && draw());
   els.hint.addEventListener('click', () => G && useHint());
+  els.undo.addEventListener('click', () => G && useUndo());
   els.joker.addEventListener('click', () => G && useJoker());
   $('btn-map').addEventListener('click', () => { if (G && !G.over) persist(); renderMap(); });
-  $('btn-restart').addEventListener('click', () => G && openModal('Restart level?', '<p>The level starts again with all moves, hints and the Joker.</p>', [
+  $('btn-restart').addEventListener('click', () => G && openModal('Restart level?', '<p>The level starts again with all moves, hints, Undo and the Joker.</p>', [
     { label: 'Restart', cls: 'btn', fn: () => startLevel(G.id, true) },
     { label: 'Keep playing', cls: 'btn secondary' },
   ]));
@@ -531,11 +688,20 @@
   $('btn-reset').addEventListener('click', confirmReset);
   els.modal.addEventListener('click', (e) => { if (e.target === els.modal && !(G && G.over)) closeModal(); });
   let resizeTimer = 0;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (G && !els.gameScreen.classList.contains('hidden')) render(); }, 80); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (G && !drag && !els.gameScreen.classList.contains('hidden')) render(); }, 80); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !els.modal.classList.contains('hidden') && !(G && G.over)) closeModal(); });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* offline cache not available here */ }));
+    // When a new version of the game takes over, reload once so the player sees it at once.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || drag) return;
+      reloaded = true;
+      if (G && !G.over) persist();
+      location.reload();
+    });
   }
 
   // test hook (used by the automated checks; harmless for players)

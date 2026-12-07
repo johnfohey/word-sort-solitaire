@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#f6f0e2">
+<meta name="theme-color" content="#2f6f3e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -22,9 +22,9 @@
   <header class="map-head">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="10" y="14" width="30" height="40" rx="6" fill="#d9e6d6" transform="rotate(-10 25 34)"/>
-        <rect x="22" y="10" width="30" height="40" rx="6" fill="#fffdf8" stroke="#7fae8c" stroke-width="3"/>
-        <path d="M29 22h16M29 30h16M29 38h10" stroke="#7fae8c" stroke-width="3" stroke-linecap="round"/>
+        <rect x="10" y="14" width="30" height="40" rx="6" fill="#1B7FE0" stroke="#fff" stroke-width="2.5" transform="rotate(-10 25 34)"/>
+        <rect x="22" y="10" width="30" height="40" rx="6" fill="#FFF8E7" stroke="#F2B01E" stroke-width="3"/>
+        <path d="M29 22h16M29 30h16M29 38h10" stroke="#6B4A2F" stroke-width="3" stroke-linecap="round"/>
       </svg>
       <div>
         <h1>Word Sort Solitaire</h1>
@@ -43,15 +43,28 @@
 <section id="game-screen" class="screen hidden" aria-label="Game">
   <header class="top-bar">
     <button id="btn-map" class="icon-btn" aria-label="Level map">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
     </button>
     <div class="level-title"><span id="level-label">Level 1</span></div>
-    <div class="moves" aria-live="polite"><span id="moves-count">0</span><small>moves</small></div>
-    <button id="btn-help" class="icon-btn" aria-label="How to play">?</button>
-    <button id="btn-restart" class="icon-btn" aria-label="Restart level">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    <div id="pips" class="pips" aria-label="Groups complete: 0 of 4"><i></i><i></i><i></i><i></i></div>
   </header>
+
+  <div class="table-head">
+    <div class="ribbon" aria-live="polite">
+      <small>Moves</small>
+      <span id="moves-count">0</span>
+    </div>
+    <div class="head-tools">
+      <button id="btn-help" class="mini-btn" aria-label="How to play">?</button>
+      <button id="btn-restart" class="mini-btn" aria-label="Restart level">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button id="deck" class="deck" aria-label="Draw a card">
+      <span class="deck-back"></span>
+      <span class="deck-count" id="deck-count">0</span>
+    </button>
+  </div>
 
   <div id="piles" class="piles"></div>
   <div id="board" class="board"></div>
@@ -59,17 +72,17 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <footer class="bottom-bar">
-    <button id="deck" class="deck" aria-label="Draw a card">
-      <span class="deck-back"></span>
-      <span class="deck-count" id="deck-count">0</span>
-    </button>
     <div id="waste" class="waste"></div>
-    <button id="btn-hint" class="tool-btn">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <button id="btn-hint" class="tool-btn" aria-label="Hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
       <span>Hint</span><b id="hint-count">3</b>
     </button>
-    <button id="btn-joker" class="tool-btn">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    <button id="btn-undo" class="tool-btn" aria-label="Undo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4.5 12H14a6 6 0 0 1 0 12h-2" transform="translate(0 -3)" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Undo</span><b id="undo-count">1</b>
+    </button>
+    <button id="btn-joker" class="tool-btn" aria-label="Joker">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
       <span>Joker</span><b id="joker-count">1</b>
     </button>
   </footer>

@@ -1,12 +1,15 @@
 // Offline cache for Word Sort Solitaire. Change VERSION after you edit any file.
-const VERSION = 'wss-v1';
+const VERSION = 'wss-v2';
 const FILES = [
   './', 'index.html', 'css/style.css', 'js/game.js', 'levels.json', 'levels.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new VERSION always stores fresh files.
+  e.waitUntil(caches.open(VERSION)
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
