@@ -63,8 +63,19 @@ levels.forEach((lv, i) => {
   }
 });
 
+// The game uses one move budget for every level (MOVE_BUDGET in js/game.js).
+const budgetMatch = readFileSync(join(ROOT, 'js', 'game.js'), 'utf8').match(/const MOVE_BUDGET = (\d+);/);
+if (!budgetMatch) errors.push('MOVE_BUDGET not found in js/game.js');
+else {
+  const budget = Number(budgetMatch[1]);
+  levels.forEach((lv, i) => {
+    if (lv.deck.length + 1 > budget) errors.push(`Level ${i + 1}: ${lv.deck.length} deck cards do not fit the ${budget}-move budget`);
+  });
+}
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 const first = levels[0], last = levels[levels.length - 1];
 const cards = (lv) => lv.categories.reduce((n, c) => n + c.words.length, 0);
-console.log(`OK: ${levels.length} levels. Level 1: ${cards(first)} cards, ${first.columns.length} columns, ${first.moves} moves.`
-  + ` Level ${last.id}: ${cards(last)} cards, ${last.columns.length} columns, ${last.moves} moves.`);
+console.log(`Move budget in the game: ${budgetMatch[1]} moves on every level (the largest deck is ${Math.max(...levels.map((l) => l.deck.length))} cards).`);
+console.log(`OK: ${levels.length} levels. Level 1: ${cards(first)} cards, ${first.columns.length} columns, deck ${first.deck.length}.`
+  + ` Level ${last.id}: ${cards(last)} cards, ${last.columns.length} columns, deck ${last.deck.length}.`);

@@ -8,6 +8,8 @@
   const SAVE_KEY = 'wordSortSolitaire.save.v1';
   const HINTS_PER_LEVEL = 1;
   const UNDOS_PER_LEVEL = 1;
+  // Every level has the same move budget. (The "moves" numbers in levels.json are not used.)
+  const MOVE_BUDGET = 40;
   const JOKERS_PER_LEVEL = 1;
   // One band name per 20 levels on the level map (13 bands cover 250 levels).
   const BANDS = ['Seedling', 'Sprout', 'Leaf', 'Branch', 'Grove', 'Meadow', 'Orchard', 'Thicket',
@@ -115,7 +117,8 @@
       stock: lv.deck.slice(),
       waste: [],
       piles: [0, 1, 2, 3].map(() => ({ cat: null, cards: [] })),
-      moves: lv.moves,
+      moves: MOVE_BUDGET,
+      budget: MOVE_BUDGET,  // the budget this game started with
       hints: HINTS_PER_LEVEL,
       undos: UNDOS_PER_LEVEL,
       jokers: JOKERS_PER_LEVEL,
@@ -135,6 +138,10 @@
       if (!Array.isArray(G.hinted)) G.hinted = [];
       if (!Array.isArray(G.faceUp)) G.faceUp = [];
       if (typeof G.wrong !== 'number') G.wrong = 0;
+      // A game saved with a smaller budget gets the extra moves now.
+      const extra = MOVE_BUDGET - (typeof saved.state.budget === 'number' ? saved.state.budget : lv.moves);
+      if (extra > 0) { G.moves += extra; if (G.last) G.last.moves += extra; }
+      G.budget = MOVE_BUDGET;
     }
     sel = null;
     els.levelLabel.textContent = `Level ${id}`;
@@ -158,8 +165,8 @@
 
   function persist() {
     if (!G || G.over) return;
-    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp, wrong } = G;
-    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp, wrong } };
+    const { columns, stock, waste, piles, moves, budget, hints, undos, jokers, last, hinted, faceUp, wrong } = G;
+    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, budget, hints, undos, jokers, last, hinted, faceUp, wrong } };
     writeSave();
   }
 
@@ -337,11 +344,12 @@
       afterSpend();
       return;
     }
-    if (!spend('a move')) { sel = null; render(); return; }
+    // A move onto the same group, or into an empty column, is free and never ends the level.
+    snapshot();                      // Undo can take it back
     G.columns[col].push(takeTop(sel));
     sel = null;
     render();
-    afterSpend();
+    persist();
   }
 
   // pick a card for a hint or the Joker when none is selected
@@ -719,8 +727,8 @@
         const slotH = col.length ? Math.min(cardH, 58) : cardH;
         slot.style.height = slotH + 'px';
         slot.style.top = (col.length ? Math.min(y + cardH + 6, H - slotH) : 0) + 'px';
-        slot.innerHTML = 'Move here<small>1 move</small>';
-        slot.setAttribute('aria-label', col.length ? `Move card onto ${title(col[col.length - 1])}, costs 1 move` : `Move card to empty column ${ci + 1}, costs 1 move`);
+        slot.innerHTML = 'Move here<small>free</small>';
+        slot.setAttribute('aria-label', col.length ? `Move card onto ${title(col[col.length - 1])}. Free if the same group, 1 move if not` : `Move card to empty column ${ci + 1}, free`);
         st.appendChild(slot);
       }
       board.appendChild(st);
@@ -928,9 +936,9 @@
         <li>Each group has one <b>crown card</b>, marked with a small gold crown. A dark pile is a hidden group. <b>Only a crown card can start a group</b> there, and then the group's name shows. Any other card on a dark pile is a wrong pick.</li>
         <li>After a group has its crown card, the other cards of that group go on top of it.</li>
         <li>A right pick is <b>free</b>. A wrong pick costs <b>1 move</b>, and the card goes back.</li>
-        <li>A face-up card can move onto the top card of another column of the <b>same group</b>, or to an empty column. Drag it there, tap one card then the other, or tap <b>Move here</b>. A move costs 1 move and shows the card below. A move onto a card of a <b>different group</b> is a wrong pick: the card goes back, and it costs 1 move.</li>
+        <li>A face-up card can move onto the top card of another column of the <b>same group</b>, or to an empty column. Drag it there, tap one card then the other, or tap <b>Move here</b>. These moves are <b>free</b>, as many as you like, and show the card below. A move onto a card of a <b>different group</b> is a wrong pick: the card goes back, and it costs 1 move.</li>
         <li>Tapping the deck draws a card. That costs 1 move. When the deck is empty, tapping it shuffles the drawn cards back into the deck and draws one, for 1 move.</li>
-        <li>Clear the board before your moves run out. There is no timer.</li>
+        <li>Every level has <b>40 moves</b>. Clear the board before your moves run out. There is no timer.</li>
         <li><b>Hint</b> (1 per level) shows the group of a word. If that group has not started, the Hint places its crown card to start it. <b>Undo</b> (1 per level) takes back your last placement, column move or draw. <b>Joker</b> (1 per level) puts a card in its group for you. If that group has no crown card yet, the Joker places the crown card. All are free and refill every level.</li>
       </ul>`, [{ label: 'Got it', cls: 'btn' }]);
   }
