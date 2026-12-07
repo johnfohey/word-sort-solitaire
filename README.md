@@ -37,10 +37,11 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 | File | What it does |
 | --- | --- |
 | `index.html`, `css/style.css`, `js/game.js` | The game |
-| `levels.json` | The 100 levels (the data file) |
+| `levels.json` | The 250 levels (the data file) |
 | `levels.js` | A copy of `levels.json`, used only when `fetch` fails |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline cache and home-screen icon |
-| `tools/categories.mjs` | The word bank (101 groups) |
+| `tools/categories.mjs` | The word bank (143 groups in 33 families) |
+| `tools/frozen-levels.json` | Levels 1–100, frozen: the generator copies them as they are |
 | `tools/build-levels.mjs` | Makes `levels.json` and `levels.js` from the word bank |
 | `tools/solver.mjs` | Checks that a level can be won with draws alone under the crown rule |
 | `tools/budget.mjs` | Spare moves per level number |
@@ -59,6 +60,9 @@ all files, so the game then works with no network. (Service workers need HTTPS o
 ```
 
 ## Change the levels
+
+Levels 1–100 are frozen in `tools/frozen-levels.json`, so players keep the levels they know.
+The generator copies them and makes levels 101–250 from the word bank. The check fails if levels 1–100 change.
 
 1. Edit groups in `tools/categories.mjs`. Add any word that could be confused with a group to its `near` list.
 2. Run `node tools/build-levels.mjs`.
@@ -80,6 +84,7 @@ You can also edit `levels.json` by hand. Run the check after, and copy it to `le
 | 20–29 | 24 | 5 | 7 | 1 | four close groups from one cluster |
 | 30–59 | 32 | 6 | 9 | 1 | close groups |
 | 60–100 | 32 | 6 | 10 | 1 | close groups; wordplay clusters from level 75 |
+| 101–250 | 32 | 6 | 10 | 1 | close groups from all 33 families; no group repeats from the level before |
 
 - Move limit = cards in the deck + spare moves (`tools/budget.mjs`).
 - Close groups: from level 20 on, all 4 groups come from one cluster in `tools/categories.mjs`

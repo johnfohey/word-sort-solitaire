@@ -2,19 +2,22 @@
 // Run from the project folder:  node tools/build-levels.mjs
 // The output is the same every run (seeded random numbers).
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { CATEGORIES, CLUSTERS } from './categories.mjs';
+import { CATEGORIES, ALL_CATEGORIES, CLUSTERS, MORE_CLUSTERS } from './categories.mjs';
 import { spareMoves } from './budget.mjs';
 import { winsWithDrawsOnly } from './solver.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LEVEL_COUNT = 100;
+const LEVEL_COUNT = 250;
+const FROZEN = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'frozen-levels.json'), 'utf8')).levels;
+// Levels 1-100 are frozen: they are copied from tools/frozen-levels.json exactly as they are.
 const CLOSE_FROM = 20; // from this level on, all 4 groups come from one cluster of close groups
 const STARTER = new Set(['fruits', 'colors', 'farm', 'veg', 'body', 'clothes', 'weather', 'vehicles',
   'instruments', 'furniture', 'zoo', 'drinks', 'sports', 'shapes', 'birds', 'desserts', 'jobs', 'toys']);
-const byId = new Map(CATEGORIES.map((c) => [c.id, c]));
+const byId = new Map(ALL_CATEGORIES.map((c) => [c.id, c]));
+const byName = new Map(ALL_CATEGORIES.map((c) => [c.name, c]));
 
 // ---- seeded random ----
 function mulberry32(a) {
@@ -25,7 +28,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const rand = mulberry32(20261206);
+const rand = mulberry32(20261207); // seed for levels 101+
 const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 function shuffle(arr) {
   const a = arr.slice();
@@ -40,6 +43,7 @@ export function params(L) {
   const deck = L <= 9 ? 4 : L <= 19 ? 6 : L <= 29 ? 7 : L <= 59 ? 9 : 10;
   const tiers = L <= 9 ? [1, 1, 1, 1] : [1, 1, 1, 2];
   const clusterLevel = L < 45 ? 1 : L < 75 ? 2 : 3;
+  if (L > FROZEN.length) return { wordsPerCat: 8, columns: 6, deck: 10, spare: spareMoves(L), tiers, clusterLevel: 3, all: true };
   return { wordsPerCat, columns, deck, spare: spareMoves(L), tiers, clusterLevel };
 }
 
@@ -76,10 +80,12 @@ function chooseMixed(L, p) {
 
 // Level 20 on: four close groups from one cluster.
 function chooseClose(L, p) {
-  const clusters = CLUSTERS.filter((k) => k.level <= p.clusterLevel)
+  const clusters = (p.all ? [...CLUSTERS, ...MORE_CLUSTERS] : CLUSTERS).filter((k) => k.level <= p.clusterLevel)
     .sort((a, b) => (age(a.id) - age(b.id)) || (b.level - a.level));
   for (const k of clusters) {
-    const cats = k.cats.map((id) => byId.get(id));
+    // a group used in the level before is not used again right away
+    const cats = k.cats.map((id) => byId.get(id)).filter((c) => !p.all || age(c.id) < L - 1);
+    if (cats.length < 4) continue;
     const sets = [];
     for (let i = 0; i < 300; i++) {
       const s = shuffle(cats).slice(0, 4);
@@ -118,8 +124,19 @@ function deal(words, p) {
   return { columns, deck };
 }
 
-const levels = [];
-for (let L = 1; L <= LEVEL_COUNT; L++) {
+const levels = FROZEN.map((lv) => JSON.parse(JSON.stringify(lv)));
+// remember which groups and words the frozen levels used, so new levels rotate on from there
+for (const lv of FROZEN) {
+  for (const c of lv.categories) {
+    const cat = byName.get(c.name);
+    if (!cat) throw new Error(`Frozen level ${lv.id}: unknown group ${c.name}`);
+    lastUsed.set(cat.id, lv.id);
+    c.words.forEach((w) => wordUse.set(cat.id + ':' + w, (wordUse.get(cat.id + ':' + w) || 0) + 1));
+  }
+  const k = [...CLUSTERS].find((cl) => lv.categories.every((c) => cl.cats.includes(byName.get(c.name).id)));
+  if (lv.id >= CLOSE_FROM && k) lastUsed.set(k.id, lv.id);
+}
+for (let L = FROZEN.length + 1; L <= LEVEL_COUNT; L++) {
   const p = params(L);
   const cats = L < CLOSE_FROM ? chooseMixed(L, p) : chooseClose(L, p);
   cats.forEach((c) => lastUsed.set(c.id, L));

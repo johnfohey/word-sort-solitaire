@@ -6,17 +6,27 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { CATEGORIES } from './categories.mjs';
+import { ALL_CATEGORIES } from './categories.mjs';
 import { winsWithDrawsOnly } from './solver.mjs';
 import { spareMoves } from './budget.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { levels } = JSON.parse(readFileSync(join(ROOT, 'levels.json'), 'utf8'));
-const byName = new Map(CATEGORIES.map((c) => [c.name, c]));
+const byName = new Map(ALL_CATEGORIES.map((c) => [c.name, c]));
+const FROZEN = JSON.parse(readFileSync(join(ROOT, 'tools', 'frozen-levels.json'), 'utf8')).levels;
+const LEVEL_COUNT = 250;
 const errors = [];
 const err = (L, msg) => errors.push(`Level ${L}: ${msg}`);
 
-if (levels.length !== 100) errors.push(`Expected 100 levels, found ${levels.length}`);
+if (levels.length !== LEVEL_COUNT) errors.push(`Expected ${LEVEL_COUNT} levels, found ${levels.length}`);
+// levels 1-100 must stay exactly as frozen
+FROZEN.forEach((f, i) => { if (JSON.stringify(levels[i]) !== JSON.stringify(f)) errors.push(`Level ${i + 1}: differs from tools/frozen-levels.json`); });
+// from level 101 on, a level never repeats a group from the level before
+for (let i = FROZEN.length; i < levels.length; i++) {
+  const prev = new Set(levels[i - 1].categories.map((c) => c.name));
+  const rep = levels[i].categories.filter((c) => prev.has(c.name)).map((c) => c.name);
+  if (rep.length) errors.push(`Level ${i + 1}: repeats ${rep.join(', ')} from the level before`);
+}
 let prevCards = 0;
 levels.forEach((lv, i) => {
   const L = i + 1;
@@ -57,4 +67,4 @@ if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 const first = levels[0], last = levels[levels.length - 1];
 const cards = (lv) => lv.categories.reduce((n, c) => n + c.words.length, 0);
 console.log(`OK: ${levels.length} levels. Level 1: ${cards(first)} cards, ${first.columns.length} columns, ${first.moves} moves.`
-  + ` Level 100: ${cards(last)} cards, ${last.columns.length} columns, ${last.moves} moves.`);
+  + ` Level ${last.id}: ${cards(last)} cards, ${last.columns.length} columns, ${last.moves} moves.`);

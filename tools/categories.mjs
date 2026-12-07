@@ -123,6 +123,62 @@ export const CATEGORIES = [
   C('space', 'Space travel', 3, 'science', 'rocket orbit launch capsule shuttle crater rover lander booster', 'comet moon', 'apollo gemini'),
 ];
 
+// ---------- Added for levels 101-250 (not used by levels 1-100) ----------
+export const MORE_CATEGORIES = [
+  // water
+  C('boats', 'Boats', 2, 'water', 'canoe yacht ferry raft barge tugboat dinghy gondola schooner trawler sailboat', 'surfboard kayak ship'),
+  C('freshwater', 'Freshwater fish', 2, 'water', 'trout carp pike perch bass minnow walleye guppy bluegill crappie tilapia sturgeon', 'catfish goldfish salmon eel'),
+  // wild and ranch
+  C('forest', 'Forest animals', 2, 'animals', 'deer moose elk fox badger hedgehog otter raccoon skunk bear wolf weasel', 'beaver squirrel chipmunk vole mole porcupine lynx bobcat cougar owl'),
+  C('horses', 'Riding and horse care', 2, 'animals', 'saddle bridle stirrup halter reins gallop canter trot mane hoof horseshoe', 'horse donkey foal pony mare stallion colt filly'),
+  // household
+  C('cleaning', 'Cleaning tools', 2, 'home', 'mop broom duster vacuum scrubber dustpan squeegee rag plunger', 'sponge bucket brush towel'),
+  C('bedding', 'Bedding', 2, 'home', 'pillow blanket quilt duvet mattress comforter bolster headboard sheet throw', 'bed cushion'),
+  C('containers', 'Containers', 2, 'home', 'jar crate barrel bottle carton pail chest vase urn tub sack canister', 'bucket basket tin box bowl cup drawer'),
+  C('lights', 'Light sources', 2, 'home', 'lamp torch bulb beacon laser candle lantern spotlight sconce flare', ''),
+  // world food and sweets
+  C('mexican', 'Mexican food', 2, 'food', 'taco burrito tamale nachos enchilada fajita churro tostada guacamole', 'salsa tortilla chili'),
+  C('italian', 'Italian dishes', 2, 'food', 'pizza risotto calzone tiramisu gelato polenta cannoli panini carbonara', 'lasagna focaccia ciabatta parmesan ricotta pesto'),
+  C('japanese', 'Japanese food', 2, 'food', 'sushi tempura udon sashimi teriyaki edamame mochi gyoza bento wasabi', 'ramen miso'),
+  C('soups', 'Soups', 2, 'food', 'chowder bisque gumbo borscht gazpacho broth goulash consomme laksa pho chili', 'ramen miso udon stew'),
+  C('candy', 'Candy', 2, 'food', 'toffee caramel lollipop gumdrop licorice nougat praline brittle jellybean taffy marzipan', 'fudge truffle'),
+  // places
+  C('italiancities', 'Italian cities', 3, 'places', 'venice milan florence naples turin verona genoa pisa siena bologna palermo', 'rome capri sicily sardinia'),
+  C('islands', 'Islands', 3, 'places', 'bali crete sicily tahiti ibiza corfu capri maui oahu sardinia majorca tasmania', 'japan cuba malta ireland hawaii'),
+  C('mountains', 'Mountains', 3, 'places', 'everest fuji denali etna elbrus vesuvius rainier whitney ararat aconcagua', 'kenya olympus'),
+  C('deserts', 'Deserts', 3, 'places', 'sahara gobi mojave kalahari atacama sonoran namib thar arabian patagonia', ''),
+  // studio
+  C('shades', 'Shades of color', 2, 'colors', 'crimson scarlet maroon navy teal olive beige ivory coral indigo magenta turquoise lilac mauve', 'pastel charcoal'),
+  C('artsupply', 'Art supplies', 2, 'colors', 'brush easel canvas palette pastel charcoal clay ink stencil', 'crayon pencil chalk needle'),
+  // sport
+  C('sportsgear', 'Sports gear', 2, 'sport', 'racket bat puck paddle skates cleats goggles mitt jersey whistle', 'helmet glove ball net shuttle javelin discus hurdles'),
+  C('track', 'Track and field', 2, 'sport', 'hurdles sprint javelin discus relay marathon decathlon triathlon shotput', 'jog hammer'),
+  C('martial', 'Martial arts', 2, 'sport', 'karate aikido jujitsu kendo sumo kungfu capoeira taekwondo', 'judo boxing fencing'),
+  // anatomy
+  C('organs', 'Organs', 3, 'body', 'lung liver kidney brain stomach spleen bladder pancreas colon appendix', 'heart skin'),
+  C('muscles', 'Muscles', 3, 'body', 'bicep tricep hamstring glute deltoid oblique pectoral trapezius', 'calf abs'),
+  // tech and lab
+  C('internet', 'Internet words', 3, 'tech', 'email browser website password download pixel emoji spam inbox upload hashtag', 'router modem webcam cable alpha beta server cookie cloud'),
+  C('labgear', 'Lab gear', 3, 'science', 'beaker flask pipette burette petri magnet prism goggles funnel crucible', 'tongs scale'),
+  C('rocks', 'Rocks', 3, 'science', 'granite marble basalt slate shale flint limestone pumice sandstone gneiss', 'quartz obsidian jade onyx chalk'),
+  C('plants', 'Green plants', 2, 'nature', 'cactus fern moss ivy bamboo clover reed vine shrub algae kelp nettle', ''),
+  // people
+  C('family', 'Family members', 1, 'people', 'aunt uncle cousin niece nephew sister brother mother father grandma grandpa', ''),
+  C('royalty', 'Royal titles', 2, 'people', 'prince princess duke duchess baron earl count emperor czar sultan pharaoh', 'king queen knight'),
+  C('ranks', 'Military ranks', 3, 'people', 'general colonel major captain sergeant private admiral corporal commander', 'marshal'),
+  // music
+  C('genres', 'Music genres', 2, 'music', 'jazz blues rock reggae punk soul funk folk techno gospel grunge rap', 'pop disco opera metal country tango waltz polka samba rumba flamenco salsa swing'),
+  // word play
+  C('man', '___man', 3, 'words', 'snow mail post sales space chair police fisher door sand straw gentle', 'ice front switch dust sound'),
+  C('box', '___box', 3, 'words', 'lunch juke sand tool shoe match ice sound gear jack chatter post', 'mail police'),
+  C('board', '___board', 3, 'words', 'key card skate surf snow black chalk dash clip bill cup switch score head side', 'sound tail sand ship'),
+  C('light', '___light', 3, 'words', 'moon sun star flash spot high head flood tail candle lime day street', 'black side dash'),
+  C('water', 'Water___', 3, 'words', 'fall melon proof color mark front bed lily park slide shed cress', ''),
+  C('star', 'Star___', 3, 'words', 'dust ship fruit gazer struck burst ling let fish', ''),
+  C('silentw', 'Silent W words', 3, 'words', 'wrap wreck write wrong wreath wrinkle answer sword wrestle wriggle wrath', 'wrist wren wrench'),
+  C('silentb', 'Silent B words', 3, 'words', 'climb crumb debt doubt bomb numb tomb limb subtle plumb', 'lamb thumb comb plumber'),
+];
+
 // More words that could be confused with a group once close groups share a level.
 const MORE_NEAR = {
   veg: 'ginger peanut', desserts: 'waffle pancake milkshake smoothie affogato cocoa', breakfast: 'donut',
@@ -130,7 +186,15 @@ const MORE_NEAR = {
   sewing: 'scissors shears', capitals: 'mexico', theater: 'ballet opera', house: 'fire coffee', cake: 'angel',
   ball: 'cheese fish rice', book: 'check', jobs: 'cook', fish: 'pan',
 };
-for (const c of CATEGORIES) if (MORE_NEAR[c.id]) c.near.push(...MORE_NEAR[c.id].split(' '));
+// Added with levels 101-250, for pairings with the new groups.
+Object.entries({
+  ocean: 'eel', babies: 'colt filly pony', farm: 'pony mare stallion colt filly', star: 'star', box: 'switch', furniture: 'headboard mattress chest', bathroom: 'tub plunger', appliances: 'vacuum',
+  desserts: 'toffee caramel praline nougat marzipan', sauces: 'guacamole teriyaki wasabi miso', gems: 'quartz obsidian',
+  fabrics: 'canvas', exercise: 'sprint', computer: 'server', jobs: 'captain marshal', ranks: '',
+}).forEach(([id, words]) => { MORE_NEAR[id] = ((MORE_NEAR[id] || '') + ' ' + words).trim(); });
+for (const c of [...CATEGORIES, ...MORE_CATEGORIES]) if (MORE_NEAR[c.id]) c.near.push(...MORE_NEAR[c.id].split(' ').filter(Boolean));
+
+export const ALL_CATEGORIES = [...CATEGORIES, ...MORE_CATEGORIES];
 
 // Groups that sit near each other. From level 20 on, a level takes all 4 groups from one
 // cluster, so cards look like they could go in more than one pile. level: the band that
@@ -152,4 +216,25 @@ export const CLUSTERS = [
   { id: 'science', level: 2, cats: ['planets', 'metals', 'gems', 'elements', 'space', 'sky'] },
   { id: 'compounds', level: 3, cats: ['ball', 'fire', 'fish', 'cake', 'house'] },
   { id: 'wordplay', level: 3, cats: ['sun', 'rain', 'book', 'silentk', 'palindromes', 'sounds'] },
+];
+
+// More families for levels 101-250. Levels 101-250 can use every cluster above and these.
+export const MORE_CLUSTERS = [
+  { id: 'water', level: 3, cats: ['ocean', 'boats', 'freshwater', 'beach'] },
+  { id: 'wild', level: 3, cats: ['forest', 'wildcats', 'primates', 'reptiles', 'freshwater'] },
+  { id: 'ranch', level: 3, cats: ['horses', 'farm', 'dogs', 'forest'] },
+  { id: 'household', level: 3, cats: ['cleaning', 'bedding', 'containers', 'furniture', 'bathroom', 'lights'] },
+  { id: 'worldfood', level: 3, cats: ['mexican', 'italian', 'japanese', 'soups', 'sauces', 'breads'] },
+  { id: 'sweets', level: 3, cats: ['candy', 'desserts', 'drinks', 'coffee', 'tea'] },
+  { id: 'geo', level: 3, cats: ['mountains', 'deserts', 'rivers', 'islands', 'italiancities'] },
+  { id: 'studio', level: 3, cats: ['shades', 'painters', 'artsupply', 'fabrics', 'sewing'] },
+  { id: 'sport', level: 3, cats: ['sportsgear', 'track', 'martial', 'exercise'] },
+  { id: 'anatomy', level: 3, cats: ['bones', 'organs', 'muscles', 'exercise'] },
+  { id: 'tech', level: 3, cats: ['computer', 'code', 'internet', 'greek'] },
+  { id: 'lab', level: 3, cats: ['labgear', 'elements', 'metals', 'rocks', 'gems'] },
+  { id: 'people', level: 3, cats: ['family', 'royalty', 'ranks', 'jobs'] },
+  { id: 'music', level: 3, cats: ['genres', 'instruments', 'composers', 'musicterms'] },
+  { id: 'outdoors2', level: 3, cats: ['plants', 'rocks', 'landforms', 'weather', 'sky'] },
+  { id: 'compounds2', level: 3, cats: ['man', 'box', 'board', 'light', 'water', 'star'] },
+  { id: 'silent', level: 3, cats: ['silentk', 'silentw', 'silentb', 'palindromes', 'sounds'] },
 ];

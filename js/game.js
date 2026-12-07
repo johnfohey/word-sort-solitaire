@@ -9,7 +9,9 @@
   const HINTS_PER_LEVEL = 1;
   const UNDOS_PER_LEVEL = 1;
   const JOKERS_PER_LEVEL = 1;
-  const BANDS = ['Seedling', 'Sprout', 'Leaf', 'Branch', 'Grove'];
+  // One band name per 20 levels on the level map (13 bands cover 250 levels).
+  const BANDS = ['Seedling', 'Sprout', 'Leaf', 'Branch', 'Grove', 'Meadow', 'Orchard', 'Thicket',
+    'Woodland', 'Forest', 'Valley', 'Highland', 'Summit'];
 
   const $ = (id) => document.getElementById(id);
   const els = {
@@ -83,7 +85,7 @@
       if (i % 20 === 0) {
         const h = document.createElement('div');
         h.className = 'band-title';
-        h.textContent = `${BANDS[i / 20] || 'More'} · ${i + 1}–${Math.min(i + 20, LEVELS.length)}`;
+        h.textContent = `${BANDS[i / 20] || `Band ${i / 20 + 1}`} · ${i + 1}–${Math.min(i + 20, LEVELS.length)}`;
         els.grid.appendChild(h);
       }
       const b = document.createElement('button');
@@ -378,7 +380,7 @@
       `<div class="result-big"><b>${left}</b>move${left === 1 ? '' : 's'} left</div><div class="group-list">${groups}</div>`,
       [
         next ? { label: `Play level ${next}`, cls: 'btn', fn: () => startLevel(next, true) }
-             : { label: 'You cleared all 100 levels!', cls: 'btn', fn: renderMap },
+             : { label: `You cleared all ${LEVELS.length} levels!`, cls: 'btn', fn: renderMap },
         { label: 'Level map', cls: 'btn secondary', fn: renderMap },
       ]);
   }
