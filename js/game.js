@@ -122,6 +122,7 @@
       last: null,     // the board before the last placement, column move or draw (for Undo)
       hinted: [],     // groups that a hint named before any card went in
       faceUp: lv.columns.map((c) => c[c.length - 1]),  // column cards a player has seen
+      wrong: 0,       // wrong picks this level (Undo does not take them back)
       over: false,
     };
     const saved = save.play;
@@ -133,6 +134,7 @@
       if (typeof G.undos !== 'number') G.undos = UNDOS_PER_LEVEL;
       if (!Array.isArray(G.hinted)) G.hinted = [];
       if (!Array.isArray(G.faceUp)) G.faceUp = [];
+      if (typeof G.wrong !== 'number') G.wrong = 0;
     }
     sel = null;
     els.levelLabel.textContent = `Level ${id}`;
@@ -156,8 +158,8 @@
 
   function persist() {
     if (!G || G.over) return;
-    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp } = G;
-    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp } };
+    const { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp, wrong } = G;
+    save.play = { id: G.id, state: { columns, stock, waste, piles, moves, hints, undos, jokers, last, hinted, faceUp, wrong } };
     writeSave();
   }
 
@@ -244,6 +246,7 @@
       if (G.moves <= 0) { render(); lose('That was not its group, and no moves are left.'); return; }
       snapshot();
       G.moves--;
+      G.wrong++;
       buzz();
       toast(wrongPickMessage(word, p));
       render();
@@ -307,6 +310,7 @@
       if (G.moves <= 0) { render(); lose(`${msg} No moves are left.`); return; }
       snapshot();
       G.moves--;
+      G.wrong++;
       buzz();
       toast(msg);
       render();
@@ -401,6 +405,21 @@
     if (cardsLeft() === 0) win(); else afterSpend();
   }
 
+  // Stars: 3 for no wrong picks, 2 for one, 1 for more.
+  const starsFor = (wrong) => (wrong === 0 ? 3 : wrong === 1 ? 2 : 1);
+
+  // "16 levels to Branch": the next band after the furthest level cleared.
+  function bandProgress() {
+    const furthest = Math.max(0, ...Object.keys(save.done).map(Number));
+    const doneCount = Object.keys(save.done).length;
+    if (doneCount >= LEVELS.length) return 'You cleared every level!';
+    const nextStart = Math.floor(furthest / 20) * 20 + 21;          // first level of the next band
+    if (nextStart > LEVELS.length) return `${LEVELS.length - furthest} level${LEVELS.length - furthest === 1 ? '' : 's'} to the end of ${BANDS[Math.floor((LEVELS.length - 1) / 20)] || 'the map'}`;
+    const name = BANDS[(nextStart - 1) / 20] || `Band ${(nextStart - 1) / 20 + 1}`;
+    const left = nextStart - furthest - 1;
+    return left === 0 ? `Next up: ${name}!` : `${left} level${left === 1 ? '' : 's'} to ${name}`;
+  }
+
   function win() {
     G.over = true;
     const left = G.moves;
@@ -409,14 +428,112 @@
     save.play = null;
     writeSave();
     const next = G.id < LEVELS.length ? G.id + 1 : null;
+    const stars = starsFor(G.wrong);
+    const perfect = G.wrong === 0;
     const groups = G.level.categories.map((c) => `<div><b>${esc(c.name)}</b>${c.words.map((w) => esc(title(w))).join(', ')}</div>`).join('');
-    openModal(`Level ${G.id} clear!`,
-      `<div class="result-big"><b>${left}</b>move${left === 1 ? '' : 's'} left</div><div class="group-list">${groups}</div>`,
+    const doneCount = Object.keys(save.done).length;
+    openModal(`Level ${G.id} complete!`,
+      `<div class="win-stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="star${i < stars ? ' earned' : ''}"></i>`).join('')}</div>
+      <p class="win-result${perfect ? ' perfect' : ''}">${perfect ? 'Perfect!' : 'Level complete!'}</p>
+      <div class="result-big"><b>${left}</b>move${left === 1 ? '' : 's'} left</div>
+      <div class="win-progress"><p>You cleared ${doneCount} of ${LEVELS.length} levels</p><p class="muted">${esc(bandProgress())}</p></div>
+      <div class="group-list">${groups}</div>`,
       [
         next ? { label: `Play level ${next}`, cls: 'btn', fn: () => startLevel(next, true) }
              : { label: `You cleared all ${LEVELS.length} levels!`, cls: 'btn', fn: renderMap },
         { label: 'Level map', cls: 'btn secondary', fn: renderMap },
-      ]);
+      ], 'win');
+    fillStars();
+    celebrate();
+  }
+
+  // Earned stars light up one at a time, left to right.
+  function fillStars() {
+    const earned = [...els.modalBody.querySelectorAll('.star.earned')];
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    earned.forEach((st, i) => setTimeout(() => st.classList.add('lit'), reduce ? 0 : 450 + i * 420));
+  }
+
+  // Fireworks and confetti on a canvas over the screen. It takes no taps, runs about
+  // 3 seconds, fades out, then removes itself. No library, no sound.
+  function celebrate() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const old = document.getElementById('celebration');
+    if (old) old.remove();
+    const cv = document.createElement('canvas');
+    cv.id = 'celebration';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    if (!ctx) { cv.remove(); return; }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = window.innerWidth, H = window.innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.scale(dpr, dpr);
+    const COLORS = ['#F2B01E', '#0E8A46', '#3DBB6F', '#FFF8E7'];
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const sparks = [];     // firework sparks
+    const rockets = [];    // rising rockets that burst
+    const confetti = [];
+    const DURATION = 3000, FADE = 700;
+    // rockets launch from the bottom at staggered times
+    const launches = 6;
+    for (let i = 0; i < launches; i++) {
+      rockets.push({ t: 120 + i * 330, x: W * (0.15 + 0.7 * Math.random()), y: H + 10,
+        vy: -(H * 0.0011 + Math.random() * H * 0.0004), top: H * (0.12 + Math.random() * 0.3), color: pick(COLORS), live: false });
+    }
+    for (let i = 0; i < 70; i++) {
+      confetti.push({ x: Math.random() * W, y: -20 - Math.random() * H * 0.6, w: 6 + Math.random() * 5, h: 3 + Math.random() * 4,
+        vy: 0.08 + Math.random() * 0.1, vx: (Math.random() - 0.5) * 0.06, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.01,
+        sway: Math.random() * 6.28, color: pick(COLORS) });
+    }
+    function burst(x, y, color) {
+      const n = 46;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.2;
+        const sp = 0.12 + Math.random() * 0.16;
+        sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 900 + Math.random() * 500, age: 0,
+          color: Math.random() < 0.7 ? color : pick(COLORS) });
+      }
+    }
+    const t0 = performance.now();
+    let prev = t0;
+    function frame(now) {
+      const t = now - t0, dt = Math.min(40, now - prev);
+      prev = now;
+      if (!cv.isConnected) return;
+      ctx.clearRect(0, 0, W, H);
+      const fade = t > DURATION - FADE ? Math.max(0, (DURATION - t) / FADE) : 1;
+      ctx.globalAlpha = fade;
+      for (const r of rockets) {
+        if (!r.live && t >= r.t && r.y > 0) r.live = true;
+        if (!r.live) continue;
+        r.y += r.vy * dt;
+        ctx.fillStyle = r.color;
+        ctx.fillRect(r.x - 1.5, r.y, 3, 9);
+        if (r.y <= r.top) { burst(r.x, r.y, r.color); r.live = false; r.y = -1; }
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.age += dt;
+        if (p.age > p.life) { sparks.splice(i, 1); continue; }
+        p.vy += 0.00018 * dt;            // gravity
+        p.vx *= 0.985; p.vy *= 0.985;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.globalAlpha = fade * (1 - p.age / p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 6.283); ctx.fill();
+      }
+      ctx.globalAlpha = fade;
+      for (const c of confetti) {
+        c.y += c.vy * dt; c.sway += 0.004 * dt; c.x += c.vx * dt + Math.sin(c.sway) * 0.4; c.rot += c.vr * dt;
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+        ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+      if (t < DURATION) requestAnimationFrame(frame); else cv.remove();
+    }
+    requestAnimationFrame(frame);
   }
 
   function lose(reason) {
@@ -741,8 +858,9 @@
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
   }
 
-  function openModal(titleText, bodyHtml, actions) {
+  function openModal(titleText, bodyHtml, actions, kind) {
     els.toast.classList.remove('show');
+    els.modal.querySelector('.modal-card').classList.toggle('win', kind === 'win');
     els.modalTitle.textContent = titleText;
     els.modalBody.innerHTML = bodyHtml;
     els.modalActions.textContent = '';
